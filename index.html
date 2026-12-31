@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Last Lift Out</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Top-down zombie escape where every day makes you stronger.">
+<meta name="theme-color" content="#05070C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Last Lift Out">
+<!-- black-translucent for dark apps (white clock text); default for light ones -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --bg:#05070C;
+  --surface:#17191D;
+  --line:#2A2E35;
+  --text:#F2F3F5;
+  --muted:#A9AFB8;
+  --accent:#F0B429;
+  --on-accent:#05070C;
+  --font:system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Safe areas: nothing tappable under the Dynamic Island or the home indicator. */
+  --safe-top:max(env(safe-area-inset-top), 20px);
+  --safe-bottom:env(safe-area-inset-bottom, 0px);
+  --safe-left:env(safe-area-inset-left, 0px);
+  --safe-right:env(safe-area-inset-right, 0px);
+  color-scheme:dark;
+}
+
+/* ============ BASE: app-like, no browser gestures ============ */
+*{ box-sizing:border-box; }
+html, body{ height:100%; margin:0; }
+html{ overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+body{
+  /* 100lvh: iOS home-screen apps otherwise leave fixed bars floating above the bottom edge */
+  min-height:100lvh;
+  background:var(--bg); color:var(--text); font:16px/1.4 var(--font);
+  overscroll-behavior:none; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  overflow-x:hidden;
+}
+header, nav, button, .chrome{ -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+input, textarea, select{ font:inherit; font-size:16px; user-select:text; -webkit-user-select:text; } /* ≥16px: no zoom on focus */
+
+/* ============ LAYOUT ============ */
+.app{ display:flex; flex-direction:column; min-height:100dvh; }
+header{
+  padding:calc(var(--safe-top) + 8px) calc(16px + var(--safe-right)) 12px calc(16px + var(--safe-left));
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  border-bottom:1px solid var(--line);
+}
+h1{ font-size:22px; margin:0; letter-spacing:-.01em; }
+.pill{ font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:4px 10px; white-space:nowrap; }
+.pill.offline{ color:var(--accent); border-color:var(--accent); }
+main{ flex:1; padding:16px calc(16px + var(--safe-right)) 120px calc(16px + var(--safe-left)); }
+.empty{ color:var(--muted); text-align:center; margin-top:48px; }
+ul.items{ list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+ul.items li{
+  background:var(--surface); border:1px solid var(--line); border-radius:12px;
+  padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px;
+  overflow-wrap:anywhere;
+}
+ul.items time{ color:var(--muted); font-size:12px; flex:none; }
+.bar{
+  position:fixed; left:0; right:0; bottom:0;
+  padding:10px calc(16px + var(--safe-right)) calc(10px + max(var(--safe-bottom), 8px)) calc(16px + var(--safe-left));
+  background:var(--bg); border-top:1px solid var(--line);
+  display:flex; gap:8px;
+}
+.bar input{
+  flex:1; min-width:0; min-height:44px; padding:0 14px;
+  background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:12px;
+}
+.bar button{
+  min-height:44px; min-width:64px; padding:0 16px; border:0; border-radius:12px;
+  background:var(--accent); color:var(--on-accent); font:600 16px var(--font);
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Last Lift Out</h1>
+    <span class="pill" id="net" aria-live="polite">Online</span>
+  </header>
+  <main>
+    <p class="empty" id="empty">Nothing here yet. Add your first item below.</p>
+    <ul class="items" id="items"></ul>
+  </main>
+  <form class="bar chrome" id="add" autocomplete="off">
+    <input id="text" name="text" placeholder="Add an item" aria-label="New item" enterkeyhint="done">
+    <button type="submit">Add</button>
+  </form>
+</div>
+<script>
+  // Shown in the "Updated to…" notice; bump with every release, alongside CACHE in sw.js.
+  globalThis.APP_VERSION = "0.1.0";
+  globalThis.APP_WHATS_NEW = "First version.";
+</script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

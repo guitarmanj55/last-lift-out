@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Hygiene check (syntax, secrets, conflict markers)
+        run: node scripts/check.mjs
+      - name: Lint (Biome, pinned; config in biome.json)
+        run: npx --yes @biomejs/biome@2.6.7 lint .
+      - name: Install
+        run: |
+          if [ -f package-lock.json ]; then npm ci; fi
+      - name: Type check (repos with a typecheck script)
+        run: |
+          if [ -f package.json ] && grep -q '"typecheck"' package.json; then npm run typecheck; fi
+      - name: Unit tests
+        run: |
+          if [ -f package.json ] && grep -q '"test"' package.json; then npm test; else node --test; fi
