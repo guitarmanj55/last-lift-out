@@ -11,8 +11,9 @@ var SHELL = [
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/apple-touch-icon.png",
-  "src/app.js",
-  "src/store.js"
+  "style.css",
+  "src/main.js",
+  "vendor/three.module.min.js"
 ];
 
 /* "reload" (install) and "no-cache" (network-first) skip the HTTP cache: GitHub Pages
@@ -64,7 +65,7 @@ self.addEventListener("fetch", function(e){
   var url = new URL(req.url);
   if(url.origin === location.origin){
     var p = url.pathname;
-    if(req.mode === "navigate" || p.endsWith(".html") || p.endsWith(".webmanifest") || p.endsWith(".js")) e.respondWith(networkFirst(req));
+    if(req.mode === "navigate" || p.endsWith(".html") || p.endsWith(".webmanifest") || p.endsWith(".js") || p.endsWith(".css")) e.respondWith(networkFirst(req));
     else e.respondWith(cacheFirst(req));
   }
 });
