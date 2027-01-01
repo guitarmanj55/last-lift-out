@@ -113,11 +113,30 @@ test('the clock stops during a card choice', () => {
 test('hearts heal 25, medkits heal fully, at most 3 medkits', () => {
   const d = newDay(), put = kind => { d.quest.drops.push({ kind, x: d.hero.x, z: d.hero.z, t: 0 }); run(d, 0.05); };
   d.hero.hp = 40; put('heart'); assert.equal(Math.round(d.hero.hp), 65);
-  for (let n = 0; n < 5; n++) put('medkit');
+  for (let n = 0; n < 3; n++) put('medkit');
   assert.equal(d.quest.medkits, 3);
   assert.ok(useMedkit(d)); assert.equal(d.hero.hp, d.hero.maxHp); assert.equal(d.quest.medkits, 2);
   assert.equal(useMedkit(d), false, 'never wasted at full health');
-  put('heart'); assert.equal(d.quest.drops.filter(o => o.kind === 'heart').length, 1, 'a heart waits until you need it');
+});
+
+test('walking over a heart always picks it up; at full health it fills your stamina', () => {
+  const d = newDay(); d.hero.stamina = 20; takeEvents(d);
+  d.quest.drops.push({ kind: 'heart', x: d.hero.x, z: d.hero.z, t: 0 }); stepDay(d, still, STEP);
+  assert.deepEqual([d.quest.drops.length, d.hero.hp, d.hero.stamina], [0, d.hero.maxHp, d.hero.maxStamina]);
+  assert.ok(takeEvents(d).some(e => e.type === 'heal'), 'and you hear it');
+});
+
+test('a fourth medkit heals you on the spot, or waits and says why', () => {
+  const d = newDay(), says = () => takeEvents(d).filter(e => e.type === 'refused').map(e => e.why); d.quest.medkits = 3; takeEvents(d);
+  d.quest.drops.push({ kind: 'medkit', x: d.hero.x, z: d.hero.z, t: 0 }); run(d, 1);
+  assert.deepEqual([d.quest.drops.length, says()], [1, ['medkits']], 'said once, not every step');
+  d.hero.hp = 30; run(d, 0.05);
+  assert.deepEqual([d.quest.drops.length, d.quest.medkits, d.hero.hp], [0, 3, d.hero.maxHp]);
+});
+
+test('using a medkit at full health keeps it and says why', () => {
+  const d = newDay(); d.quest.medkits = 1; takeEvents(d);
+  assert.equal(useMedkit(d), false); assert.deepEqual([d.quest.medkits, takeEvents(d).map(e => e.why)], [1, ['health']]);
 });
 
 test('about 4 in 100 kills drop a heart, 25% more with each Scavenger, none with Blood Bank', () => {

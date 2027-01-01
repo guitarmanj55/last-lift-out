@@ -91,6 +91,7 @@ function react(events) {
     if (e.type === 'found') showNote(!e.kind ? 'Nothing here' : e.kind === 'medkit' ? 'No part here, but a medkit' : 'No part here, but something to heal you');
     if (e.type === 'giant') showNote('A giant is coming, and it has a lift part');
     if (e.type === 'stand') showNote('Last Stand');
+    if (e.type === 'refused') showNote(e.why === 'health' ? 'Already at full health' : 'You can only carry 3 medkits');
     if (e.type === 'roof') { $('fade').classList.remove('on'); void $('fade').offsetWidth; $('fade').classList.add('on'); showNote('Hold out until the chopper arrives'); game.keepDay(); }
     if (e.type === 'dead') endDay(events.some(o => o.type === 'bombed'));
   }

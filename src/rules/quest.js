@@ -34,18 +34,27 @@ export function hitCar(day, x, z) {
 
 function takePart(day) { day.parts++; day.events.push({ type: 'part', parts: day.parts }); }
 
+/** Takes something from the ground. False leaves it there. */
 function gain(day, kind) {
   const { hero, quest: q } = day;
   if (kind === 'part') { takePart(day); return true; }
-  if (kind === 'medkit') { if (q.medkits >= MAX_MEDKITS) return false; q.medkits++; day.events.push({ type: 'medkit' }); return true; }
-  if (hero.hp >= hero.maxHp) return false;
-  hero.hp = Math.min(hero.maxHp, hero.hp + HEART); day.events.push({ type: 'heal' });
+  if (kind === 'medkit') {
+    if (q.medkits < MAX_MEDKITS) { q.medkits++; day.events.push({ type: 'medkit' }); return true; }
+    // No room: use it now if you are hurt
+    if (hero.hp >= hero.maxHp) return false;
+    hero.hp = hero.maxHp; day.events.push({ type: 'heal' });
+    return true;
+  }
+  // A heart is always taken: one left lying there looks broken
+  if (hero.hp >= hero.maxHp) hero.stamina = hero.maxStamina; else hero.hp = Math.min(hero.maxHp, hero.hp + HEART);
+  day.events.push({ type: 'heal' });
   return true;
 }
 
 export function useMedkit(day) {
   const { hero, quest: q } = day;
-  if (!q?.medkits || hero.hp >= hero.maxHp || day.phase !== 'play') return false;
+  if (!q?.medkits || day.phase !== 'play') return false;
+  if (hero.hp >= hero.maxHp) { day.events.push({ type: 'refused', why: 'health' }); return false; }
   q.medkits--; hero.hp = hero.maxHp; day.events.push({ type: 'heal' });
   return true;
 }
@@ -107,7 +116,15 @@ export function stepQuest(day, dt) {
   }
   for (const a of q.alarms) { a.t -= dt; a.next -= dt; if (a.next <= 0) { a.next = 0.5; makeNoise(day, a.x, a.z, ALARM_REACH); day.events.push({ type: 'alarm', x: a.x, z: a.z }); } }
   q.alarms = q.alarms.filter(a => a.t > 0);
-  q.drops = q.drops.filter(d => { d.t += dt; return !(Math.hypot(d.x - hero.x, d.z - hero.z) < PICK_UP && gain(day, d.kind)) && (d.kind !== 'heart' || d.t < HEART_LASTS); });
+  q.drops = q.drops.filter(d => {
+    d.t += dt;
+    const near = Math.hypot(d.x - hero.x, d.z - hero.z) < PICK_UP;
+    if (near && gain(day, d.kind)) return false;
+    // Says why once each time you step up to it
+    if (near && !d.told) day.events.push({ type: 'refused', why: 'medkits' });
+    d.told = near;
+    return d.kind !== 'heart' || d.t < HEART_LASTS;
+  });
 }
 
 function stepSearch(day, dt) {
