@@ -1,11 +1,12 @@
 // Shots, damage and explosions.
 import { GUNS } from '../data/guns.js';
 import { KINDS, ZOMBIES } from '../data/zombies.js';
+import { gainXp } from './cards.js';
 import { rayStop } from './city.js';
 import { ALIVE, DEAD } from './horde.js';
 
 const ASSIST_ANGLE = 0.19, ASSIST_RANGE = 15, ASSIST_PULL = 0.65;
-const BOOM_RANGE = 5.4, BARREL_BACK = 14, TOP_UP_AFTER = 1.5;
+const BOOM_RANGE = 5.4, BARREL_BACK = 14, TOP_UP_AFTER = 1.5, CRIT = 2.5;
 
 /** Nudges the aim towards the best near miss. Never takes over. */
 export function assistAim(day, aim) {
@@ -33,6 +34,8 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0 }) {
   h.state[i] = DEAD; h.t[i] = 0; h.fall[i] = 0.01; h.fallX[i] = dz; h.fallZ[i] = -dx; h.vy[i] = up;
   h.fallTo[i] = Math.PI / 2 + (up > 5 ? Math.PI * 2 : 0);
   day.alive--; day.kills++;
+  day.hero.stamina = Math.min(day.hero.maxStamina, day.hero.stamina + day.stats.breath);
+  gainXp(day, ZOMBIES[kind].xp);
   day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0 });
   return true;
 }
@@ -40,9 +43,9 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0 }) {
 export function hurtHero(day, dmg) {
   const { hero } = day;
   if (day.phase === 'dead') return;
-  hero.hp = Math.max(0, hero.hp - dmg);
+  hero.hp = Math.max(0, hero.hp - dmg * day.stats.hurt);
   day.events.push({ type: 'bite', dmg });
-  if (hero.hp <= 0) { day.phase = 'dead'; day.events.push({ type: 'dead' }); }
+  if (hero.hp <= 0) { day.phase = 'dead'; day.choices = []; day.offer = null; day.events.push({ type: 'dead' }); }
 }
 
 export function swapGun(day) {
@@ -63,24 +66,25 @@ export function stepGuns(day, firing, dt) {
     return;
   }
   if (firing && hero.cool <= 0 && gun.ammo > 0) shoot(day, gun, g);
-  if (gun.ammo === 0 || (gun.ammo < g.mag && hero.quiet > TOP_UP_AFTER)) { gun.reloading = g.reload; day.events.push({ type: 'reload', gun: gun.id }); }
+  if (gun.ammo === 0 || (gun.ammo < g.mag && hero.quiet > TOP_UP_AFTER)) { gun.reloading = g.reload / day.stats.reload; day.events.push({ type: 'reload', gun: gun.id }); }
 }
 
 function shoot(day, gun, g) {
-  const { hero, rng } = day, h = day.horde, sx = Math.sin(hero.aim), sz = Math.cos(hero.aim);
+  const { hero, rng, stats } = day, h = day.horde, sx = Math.sin(hero.aim), sz = Math.cos(hero.aim);
   const ox = hero.x + sx * 0.3 + sz * 0.1, oz = hero.z + sz * 0.3 - sx * 0.1, rays = [];
-  gun.ammo--; hero.cool = g.every;
+  gun.ammo--; hero.cool = g.every / stats.rate;
+  const pierce = g.pierce + stats.pierce;
   for (let n = 0; n < g.pellets; n++) {
     const a = hero.aim + (g.pellets > 1 ? (n / (g.pellets - 1) - 0.5) * 2 * g.spread + rng.range(-0.03, 0.03) : rng.range(-g.spread, g.spread));
     const dx = Math.sin(a), dz = Math.cos(a), stop = rayStop(day.city, day.barrels, ox, oz, dx, dz, g.range), done = [];
     let len = stop.t, blocked = false;
-    for (let k = 0; k < g.pierce; k++) {
+    for (let k = 0; k < pierce; k++) {
       const hit = firstHit(h, ox, oz, dx, dz, len, done);
       if (hit.i < 0) break;
       done.push(hit.i);
       const near = g.pellets > 1 ? Math.min(1, Math.max(0.3, 1.25 - hit.t / g.range)) : 1;
-      hurtZombie(day, hit.i, { dmg: g.dmg * near, dx, dz, knock: g.knock, lift: g.lift * near });
-      if (k === g.pierce - 1) { len = hit.t; blocked = true; }
+      hurtZombie(day, hit.i, { dmg: g.dmg * near * stats.dmg * (stats.crit && rng.next() < stats.crit ? CRIT : 1), dx, dz, knock: g.knock * stats.knock, lift: g.lift * near });
+      if (k === pierce - 1) { len = hit.t; blocked = true; }
     }
     if (stop.barrel && !blocked && !stop.barrel.fuse) stop.barrel.fuse = 0.05;
     rays.push({ dx, dz, len });

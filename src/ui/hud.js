@@ -7,7 +7,7 @@ const put = (el, text) => { if (el.textContent !== text) el.textContent = text; 
 export function drawHud(day) {
   const { hero } = day, gun = day.guns[day.gunIx];
   $('hpBar').firstElementChild.style.transform = `scaleX(${hero.hp / hero.maxHp})`;
-  $('staminaBar').firstElementChild.style.transform = `scaleX(${hero.stamina / 100})`;
+  $('staminaBar').firstElementChild.style.transform = `scaleX(${hero.stamina / hero.maxStamina})`;
   put($('dayNo'), `Day ${day.dayNo}`);
   put($('score'), `${clock(day.t)}, ${day.kills} ${day.kills === 1 ? 'kill' : 'kills'}`);
   put($('gunName'), GUNS[gun.id].name);

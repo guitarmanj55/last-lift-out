@@ -1,0 +1,108 @@
+// Levelling up, what is offered, and what cards add up to.
+import { CARDS, cardById } from '../data/cards.js';
+
+const GOLD = 0.12, CURSED = 0.05, BURST = 0.1, RARE = 0.06, DRY_LIMIT = 3, REDRAWS = 3, BURST_SECONDS = 30;
+const SHARES = ['stamina', 'speed', 'dmg', 'reload', 'xp', 'search', 'rate', 'knock', 'pickups']; // percentages on top of 1
+const AMOUNTS = ['maxHp', 'redraws', 'rare', 'medkits', 'freeCards', 'lastStand', 'crit', 'pierce', 'heal', 'breath', 'fire', 'shock', 'bounce', 'oil', 'chain', 'conduct', 'leech', 'noHearts'];
+
+/** Adds up every card held. gold and today: { cardId: level }. */
+export function statsFor(gold, today) {
+  const s = { hurt: 1, noise: 1 }, times = [];
+  for (const k of SHARES) s[k] = 1;
+  for (const k of AMOUNTS) s[k] = 0;
+  for (const [id, level] of [...Object.entries(gold), ...Object.entries(today)]) {
+    const add = level > 0 && cardById(id)?.stats?.(level);
+    if (add) for (const [k, v] of Object.entries(add)) if (k.endsWith('X')) times.push([k.slice(0, -1), v]); else s[k] += v;
+  }
+  for (const [k, v] of times) s[k] *= v;
+  return s;
+}
+
+export function refreshStats(day) {
+  const { hero } = day;
+  day.stats = statsFor(day.gold, { ...day.today, ...Object.fromEntries(Object.keys(day.bursts).map(id => [id, 1])) });
+  hero.maxHp = 100 + day.stats.maxHp; hero.maxStamina = 100 * day.stats.stamina;
+  hero.hp = Math.min(hero.hp, hero.maxHp); hero.stamina = Math.min(hero.stamina, hero.maxStamina);
+}
+
+export const xpNeeded = level => 8 + 4 * level;
+
+export function gainXp(day, xp) {
+  day.xp += xp * day.stats.xp;
+  while (day.xp >= xpNeeded(day.level)) { day.xp -= xpNeeded(day.level); day.level++; day.choices.push('level'); }
+}
+
+export const held = (day, c) => (c.type === 'gold' ? day.gold : day.today)[c.id] ?? 0;
+
+function pools(day, taken) {
+  const p = { gold: [], normal: [], rare: [], burst: [], cursed: [] };
+  for (const c of CARDS) {
+    if (!day.enabled.includes(c.id) || taken.includes(c.id) || held(day, c) >= c.max) continue;
+    if (c.type === 'gun') { if (c.gun === day.startGun && c.step === 1 + CARDS.filter(o => o.gun === c.gun && held(day, o)).length) p.normal.push(c); }
+    else p[c.rare ? 'rare' : c.type].push(c);
+  }
+  return p;
+}
+
+function rollType(day, goldAllowed) {
+  let r = day.rng.next();
+  for (const [type, chance] of [['gold', GOLD], ['cursed', CURSED], ['burst', BURST], ['rare', RARE + day.stats.rare]]) {
+    if (r < chance) return type === 'gold' && !goldAllowed ? 'normal' : type;
+    r -= chance;
+  }
+  return 'normal';
+}
+
+/** Draws 3 different cards. Only a first draw can be guaranteed gold, so redrawing can lose it. */
+export function makeOffer(day, isRedraw = false) {
+  const { rng } = day, offer = [], sure = !isRedraw && (day.goldDry >= DRY_LIMIT || (day.dayNo === 1 && day.offers === 0)) ? rng.int(3) : -1;
+  let gold = sure >= 0 && pools(day, []).gold.length > 0;
+  for (let slot = 0; slot < 3; slot++) {
+    const p = pools(day, offer), want = slot === sure ? 'gold' : rollType(day, !gold);
+    const from = [want, 'normal', 'burst', 'rare', 'cursed'].find(t => p[t].length);
+    if (!from) break;
+    if (from === 'gold') gold = true;
+    offer.push(rng.pick(p[from]).id);
+  }
+  if (!isRedraw) { day.offers++; day.goldDry++; }
+  if (gold) day.goldDry = 0;
+  return offer;
+}
+
+export const redrawsLeft = day => REDRAWS + day.stats.redraws - day.redrawsUsed;
+
+export function redraw(day) {
+  if (day.phase !== 'choice' || redrawsLeft(day) <= 0) return false;
+  day.redrawsUsed++; day.offer = makeOffer(day, true);
+  return true;
+}
+
+/** Opens the next waiting choice, or goes back to playing. */
+export function nextChoice(day) {
+  const more = day.choices.length > 0;
+  day.phase = more ? 'choice' : 'play';
+  day.offer = more ? makeOffer(day) : null;
+}
+
+export function skipCard(day) {
+  if (day.phase !== 'choice') return;
+  day.choices.shift(); nextChoice(day);
+}
+
+export function pickCard(day, id) {
+  if (day.phase !== 'choice' || !day.offer.includes(id)) return false;
+  const c = cardById(id), { hero } = day, before = { hp: hero.maxHp, stamina: hero.maxStamina };
+  if (c.type === 'burst') day.bursts[id] = BURST_SECONDS;
+  else { const own = c.type === 'gold' ? day.gold : day.today; own[id] = (own[id] ?? 0) + 1; }
+  refreshStats(day);
+  // More maximum health or stamina arrives filled
+  hero.hp += Math.max(0, hero.maxHp - before.hp); hero.stamina += Math.max(0, hero.maxStamina - before.stamina);
+  if (c.type === 'gold') day.events.push({ type: 'gold', id, level: day.gold[id] });
+  else day.events.push({ type: 'card', id });
+  day.choices.shift(); nextChoice(day);
+  return true;
+}
+
+export function stepBursts(day, dt) {
+  for (const id of Object.keys(day.bursts)) if ((day.bursts[id] -= dt) <= 0) { delete day.bursts[id]; refreshStats(day); }
+}

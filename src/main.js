@@ -2,6 +2,7 @@
 import { Sound } from './audio.js';
 import { STREET } from './data/street.js';
 import { View } from './render/view.js';
+import { skipCard } from './rules/cards.js';
 import { advance, createDay, takeEvents } from './rules/day.js';
 import { frameSeconds } from './timing.js';
 import { clock, drawHud } from './ui/hud.js';
@@ -66,6 +67,7 @@ function loop(now) {
   if (game.mode === 'play') {
     const input = game.debug?.test ? game.debug.autoplay() : game.controls.read((x, y) => game.view.aimAt(day, x, y));
     advance(day, input, simDt);
+    while (day.phase === 'choice') skipCard(day); // until the card screen exists
     // Keep the tap if this frame was too short for a step
     game.controls.swap = input.swap;
     drawHud(day);

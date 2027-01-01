@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createDay, stepDay, advance, takeEvents, seenHero, seenZombie, STEP } from '../src/rules/day.js';
+import { pickCard } from '../src/rules/cards.js';
 import { putZombie, spawnZombie, ALIVE } from '../src/rules/horde.js';
 import { STREET } from '../src/data/street.js';
 
@@ -18,7 +19,7 @@ function hash(d) {
 const busy = t => input({ mx: Math.sin(t), mz: Math.cos(t * 1.3) * 0.5, aim: t, fire: true });
 
 test('the same seed and controls give the same day, another seed a different one', () => {
-  const play = seed => { const d = newDay(seed); for (let i = 0; i < 1800; i++) stepDay(d, busy(i / 60), STEP); return hash(d); };
+  const play = seed => { const d = newDay(seed); for (let i = 0; i < 1800; i++) { stepDay(d, busy(i / 60), STEP); while (d.phase === 'choice') pickCard(d, d.offer[0]); } return hash(d); };
   assert.equal(play(7), play(7));
   assert.notEqual(play(7), play(8));
 });
