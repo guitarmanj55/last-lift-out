@@ -6,19 +6,17 @@ import { pushOut } from './city.js';
 import { assistAim, hurtHero, stepBarrels, stepGuns, swapGun } from './combat.js';
 import { ALIVE, HERO_R, makeHorde, placeOldBody, spawnZombie, stepHorde } from './horde.js';
 import { makeRng } from './rng.js';
-import { bonusTarget, canRace, stepRace } from './score.js';
 
 export const STEP = 1 / 60;
 const turnBy = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const MAX_STEPS = 4, WALK = 5, SPRINT = 7.5, DRAIN = 25, RECOVER = 15, WINDED = 25, SPAWN_RATE = 14, BODY_AWAY = 25;
 
-export function createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', enabled = READY, yesterday = null, best = 0, body = yesterday?.fellAt }) {
-  const rival = canRace(yesterday) ? yesterday : null;
+export function createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', enabled = READY, yesterday = null, body = yesterday?.fellAt }) {
   const day = {
     seed, dayNo, city, rng: makeRng(seed), t: 0, spare: 0, phase: 'play', kills: 0, alive: 0,
     target: null, // a number here overrides the city's own horde size
-    points: 0, parts: 0, roof: false, escaped: false, timeline: [0], oldBody: -1,
-    yesterday: rival, pass: rival && bonusTarget(rival, best), passed: false,
+    points: 0, parts: 0, roof: false, escaped: false, gained: [],
+    yesterday, oldBody: -1, // only to bring back the body, and one of its cards
     spawnBank: 0, events: [],
     gold: { ...gold }, today: {}, bursts: {}, enabled, startGun: gun,
     level: 1, xp: 0, choices: [], offer: null, offers: 0, goldDry: 0, redrawsUsed: 0,
@@ -29,7 +27,7 @@ export function createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', en
   };
   refreshStats(day);
   day.hero.hp = day.hero.maxHp; day.hero.stamina = day.hero.maxStamina;
-  if (rival && body) placeOldBody(day, body, BODY_AWAY);
+  if (body) placeOldBody(day, body, BODY_AWAY);
   return day;
 }
 
@@ -71,8 +69,7 @@ export function stepDay(day, input, dt) {
   day.spawnBank = Math.min(8, day.spawnBank + dt * SPAWN_RATE);
   while (day.spawnBank >= 1 && day.alive < target) { day.spawnBank--; if (spawnZombie(day) < 0) break; }
   stepHorde(day, dt, dmg => hurtHero(day, dmg));
-  if (day.phase === 'play') stepRace(day);
-  if (day.phase === 'play' && day.choices.length) { const level = day.choices.includes('level'); nextChoice(day); if (day.offer && level) day.events.push({ type: 'level', level: day.level }); }
+  if (day.phase === 'play' && day.choices.length) { nextChoice(day); if (day.offer) day.events.push({ type: 'level', level: day.level }); }
 }
 
 function moveHero(day, input, dt) {

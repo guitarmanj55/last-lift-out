@@ -29,7 +29,6 @@
     <div class="bar" id="hpBar" role="img" aria-label="Health"><i></i></div>
     <div class="bar thin" id="staminaBar" role="img" aria-label="Stamina"><i></i></div>
     <div class="bar thin" id="xpBar" role="img" aria-label="Progress to next level"><i></i></div>
-    <div id="race" hidden></div>
     <div id="score"></div>
     <div id="bursts"></div>
   </div>
@@ -38,14 +37,23 @@
   <button type="button" id="gunBtn" aria-label="Swap gun"><b id="gunName"></b><span id="gunAmmo"></span></button>
 </div>
 
-<div class="over" id="menu">
-  <h1>Last Lift Out</h1>
-  <p>Left thumb moves; push further to sprint. Right thumb aims and fires.</p>
-  <div class="row"><button type="button" class="go" id="play">Start day 1</button><button type="button" id="collectionBtn">Gold cards</button><button type="button" class="speed">Speed test</button></div>
-  <p id="saveNote" hidden></p>
+<div class="sheet" id="menu">
+  <div class="panel">
+    <div class="plate lead"><p>Last Lift Out</p><h1 id="menuDay">Day 1</h1><p class="foot" id="menuText"></p></div>
+    <button type="button" class="plate dark" id="collectionBtn"><span class="head">Gold cards</span><span id="goldFound"></span><span class="foot">See them all</span></button>
+    <div class="plate dark" id="menuRecords"></div>
+  </div>
+  <div class="bottom"><p id="saveNote"></p><button type="button" class="speed">Speed test</button><button type="button" class="go" id="play">Start day 1</button></div>
 </div>
 <div class="over" id="paused" hidden><h1>Paused</h1><div class="row"><button type="button" class="go" id="carryOn">Carry on</button><button type="button" class="speed">Speed test</button></div></div>
-<div class="over" id="dead" hidden><h1 id="deadTitle"></h1><p id="deadText"></p><button type="button" class="go" id="again"></button></div>
+<div class="sheet" id="dead" hidden>
+  <div class="panel">
+    <div class="plate lead"><h1 id="deadTitle"></h1><p class="score" id="nightScore"></p><p>points</p><p class="foot" id="deadText"></p></div>
+    <div class="plate dark" id="nightGold"></div>
+    <div class="plate dark" id="nightRecords"></div>
+  </div>
+  <div class="bottom"><p></p><button type="button" id="homeBtn">Home</button><button type="button" class="go" id="again"></button></div>
+</div>
 <div class="sheet" id="choice" hidden>
   <div class="sheetTop"><h1 id="levelNo"></h1><p id="choiceHint"></p><button type="button" id="redraw"></button><button type="button" id="skip">Skip</button></div>
   <div id="plates"></div>

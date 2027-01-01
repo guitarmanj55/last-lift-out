@@ -97,6 +97,7 @@ function holdCard(day, id) {
   const c = cardById(id), { hero } = day, before = { hp: hero.maxHp, stamina: hero.maxStamina };
   if (c.type === 'burst') day.bursts[id] = BURST_SECONDS;
   else { const own = c.type === 'gold' ? day.gold : day.today; own[id] = (own[id] ?? 0) + 1; }
+  if (c.type === 'gold') day.gained.push(id);
   refreshStats(day);
   // More maximum health or stamina arrives filled
   hero.hp += Math.max(0, hero.maxHp - before.hp); hero.stamina += Math.max(0, hero.maxStamina - before.stamina);

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build all of Downtown as an offline iPhone home-screen game: a 12-minute day of searching, card choices and a roof escape by chopper, where gold cards are permanent and every new day races the last.
+**Goal:** Build all of Downtown as an offline iPhone home-screen game: a 12-minute day of searching, card choices and a roof escape by chopper, where gold cards are permanent and every new day starts stronger.
 
 **Architecture:** A pure, seeded rules engine (`src/rules/`) steps a plain `day` object at 60 Hz and emits events. The renderer, HUD and sound only read the day and its events. One save module owns everything that outlives a day.
 
@@ -31,7 +31,7 @@
 1. **iOS closes the app during a card choice.** Reopening shows the *same* three cards, not a fresh draw (Task 7)
 2. **A call or app switch mid-fight.** The game pauses, the sticks let go, and no time passes (Task 3)
 3. **Storage is full, blocked or damaged.** The game still plays, says that saving isn't working, and never overwrites a save it couldn't read (Task 5)
-4. **Several things happen in one instant:** two level-ups, passing yesterday, and dying. Choices queue; death cancels them (Task 7)
+4. **Several things happen in one instant:** two level-ups and dying. Choices queue; death cancels them (Task 7)
 5. **Every gold card is finished.** The guarantee stops, and all choices still show 3 cards (Task 4)
 
 ## Files
@@ -43,7 +43,7 @@
 | `src/rules/horde.js` | Spawning, steering, crowding, bites |
 | `src/rules/combat.js` | Aim assist, shots, damage, explosions, burning and shocks |
 | `src/rules/cards.js` | Offers, picking cards, turning cards into stats |
-| `src/rules/score.js` | Score, comparison with yesterday, bonus target |
+| `src/rules/score.js` | Score, the day's result and new records |
 | `src/rules/quest.js` | Clock, searching, parts, lift, roof, pickups, crates |
 | `src/rules/city.js` | Collisions and the path field towards the player |
 | `src/data/{cards,guns,zombies,downtown}.js` | Content tables |
@@ -79,7 +79,7 @@
 **Produces:**
 ```js
 makeRng(seed) // { state, next(): 0..1, range(a,b), int(n), pick(array) }; state is one number
-createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', yesterday = null, best = 0 }) // -> day
+createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', yesterday = null }) // -> day
 stepDay(day, input, dt)       // input: { mx, mz, aim: radians|null, fire, sprint, swap, medkit }
 takeEvents(day)               // returns and clears [{ type, ... }]
 hurtZombie(day, i, { dmg, dx, dz, knock, lift, source }) // -> true if it died
@@ -197,6 +197,8 @@ test('endDay raises the day number by exactly 1 and clears the day in progress',
 
 ### Task 7: Racing yesterday
 
+> **Changed 2027-01-01:** Oli decided not to track against yesterday. `compareAt`, `bonusTarget`, the timeline and the free card were built and then removed. Score, the old body, records (`newRecords`) and resuming (`src/rules/resume.js`) stay. Don't rebuild the race.
+
 **Files:** create `src/rules/score.js`; modify `src/rules/{day,cards}.js`; test `tests/score.test.js`
 
 **Produces:**
@@ -231,8 +233,8 @@ test('a restored day keeps time, score, cards, health, ammo, parts and position'
 **Files:** create `src/ui/{morning,night}.js`; modify `src/ui/hud.js`, `src/main.js`, `tests/e2e.mjs`
 
 - [ ] **Step 1:** Build the morning screen to the spec's section 7 sketch, and the night screen: result, records broken, gold gained today, `Start day N`
-- [ ] **Step 2:** The HUD shows `+38 on yesterday`, or `-12 on yesterday`. "Past yesterday" is a short banner that never covers the hero
-- [ ] **Step 3:** e2e: die, check the night figures match `debug`, start the next day, check the day number and comparison. Force a level-up, reload during the choice, check the same 3 cards. Death to playing takes at most 3 taps
+- **Step 2:** Removed: nothing on screen compares with yesterday
+- [ ] **Step 3:** e2e: die, check the night figures match `debug`, start the next day, check the day number. Force a level-up, reload during the choice, check the same 3 cards. Death to playing takes at most 3 taps
 - [ ] **Step 4:** Run `npm test` and `npm run e2e`. Expected: pass. Commit: `days, results and records`
 - [ ] **Step 5: Play check with Oli.** After dying, is another day tempting? Settle this before building the city
 

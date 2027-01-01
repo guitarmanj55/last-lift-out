@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Three parts that can run side by side: `node tests/e2e.mjs controls`, `cards` or `race`. No name runs all, one after the other
-const PART = process.argv[2], PORT = PART === 'cards' ? 9151 : process.argv[2] === 'race' ? 9152 : 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Three parts that can run side by side: `node tests/e2e.mjs controls`, `cards` or `days`. No name runs all, one after the other
+const PART = process.argv[2], PORT = PART === 'cards' ? 9151 : process.argv[2] === 'days' ? 9152 : 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -88,6 +88,9 @@ async function play(page, { check }) {
   await page.evaluate(() => { window.debug.day.hero.hp = 1; });
   await page.waitForSelector('#dead:not([hidden])', { timeout: 20000 });
   await shot(page, 'dead');
+  const night = await page.evaluate(() => { const { day, save } = window.debug, c = save.data.city.downtown; const text = (id) => document.getElementById(id).textContent; return { score: text('nightScore'), best: c.best.toLocaleString('en-GB'), line: text('deadText'), kills: day.kills, records: text('nightRecords') }; });
+  check('the night screen shows this day, and its records', night.score === night.best && night.line.endsWith(`, ${night.kills} kills`) && night.records.startsWith('New records'), JSON.stringify(night));
+  await page.waitForTimeout(450);
   await page.tap('#again');
   await page.waitForTimeout(200);
   s = await state();
@@ -131,22 +134,20 @@ async function cards(page, { check }) {
   check('the day number is kept too', (await page.textContent('#play')) === `Carry on day ${day}`);
 }
 
-// Race yesterday, meet your old body, and carry on after the app closes
-async function race(page, { check }) {
+// Meet your old body, and carry on after the app closes
+async function days(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.goto(`${BASE}?debug=1`);
   await page.waitForFunction(() => window.debug?.day);
   const day = await page.evaluate(() => {
     const g = window.debug;
-    g.save.endDay({ t: 60, kills: 30, score: 300, parts: 0, timeline: Array.from({ length: 13 }, (_, i) => i * 20), cards: { hotLoads: 1 }, fellAt: { x: 30, z: 2 }, escaped: false });
-    g.begin(); g.day.target = 0; g.day.xp = -1e9; g.day.points = 100;
+    g.save.endDay({ t: 60, kills: 30, score: 300, parts: 0, cards: { hotLoads: 1 }, fellAt: { x: 30, z: 2 }, escaped: false });
+    g.begin(); g.day.target = 0; g.day.xp = -1e9;
     return g.day.dayNo;
   });
-  await page.waitForTimeout(1200);
-  check('the live comparison shows', /^\+\d+ on yesterday$/.test(await page.textContent('#race')), await page.textContent('#race'));
-  await page.evaluate(() => { const { day } = window.debug, h = day.horde, i = day.oldBody; h.x[i] = h.px[i] = day.hero.x + 5; h.z[i] = h.pz[i] = day.hero.z; h.speed[i] = 0; day.points = 0; day.target = 25; });
+  await page.evaluate(() => { const { day } = window.debug, h = day.horde, i = day.oldBody; h.x[i] = h.px[i] = day.hero.x + 5; h.z[i] = h.pz[i] = day.hero.z; h.speed[i] = 0; day.target = 25; });
   await page.waitForTimeout(3500);
-  check('falling behind shows too', /^−\d+ on yesterday$/.test(await page.textContent('#race')), await page.textContent('#race'));
+  check('nothing on screen races yesterday', !/yesterday/i.test(await page.textContent('#hud')));
   await shot(page, 'old-body');
   await page.evaluate(() => { const { day } = window.debug; day.target = 0; day.hero.hp = 100; day.horde.hp[day.oldBody] = 1; day.barrels.forEach((b) => { b.gone = true; b.back = 1e9; }); day.horde.x[day.oldBody] = day.hero.x + 4; });
   const cdp = await page.context().newCDPSession(page);
@@ -156,22 +157,26 @@ async function race(page, { check }) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   check('the old body gives a card back and says so', (await page.textContent('#note')) === 'Your old body gave back Hot Loads');
   await shot(page, 'gave-back');
-  await page.evaluate(() => { window.debug.day.points = 400; });
+  await page.evaluate(() => { const { day } = window.debug; day.points = 400; day.choices.push('level'); });
   await page.locator('#choice').waitFor();
-  check('passing yesterday opens a free choice', (await page.textContent('#levelNo')) === 'Past yesterday');
-  await shot(page, 'past');
   const look = () => page.evaluate(() => { const { day: d } = window.debug; return JSON.stringify([document.getElementById('plates').textContent, d.t, d.points, d.today, d.hero.x, d.redrawsUsed]); });
   const before = await look();
   await page.goto(`${BASE}?debug=1`);
   await page.waitForFunction(() => window.debug?.day);
   check('after closing, the first screen offers to carry on', (await page.textContent('#play')) === `Carry on day ${day}`);
+  await shot(page, 'carry-on');
   await page.tap('#play');
   await page.locator('#choice').waitFor();
   check('the same cards and the same day are waiting', (await look()) === before, `${before} ${await look()}`);
   await page.waitForTimeout(450);
   await page.tap('#skip');
-  await page.evaluate(() => { const d = window.debug.day; d.xp = -1e9; d.hero.hp = 1; d.target = 200; });
+  await page.evaluate(() => { const d = window.debug.day; d.xp = -1e9; d.hero.hp = 1; d.target = 200; d.gained = ['thickSkin', 'goodBoots']; window.debug.save.addGold('thickSkin'); window.debug.save.addGold('goodBoots'); });
   await page.locator('#dead').waitFor({ timeout: 30000 });
+  check('the night screen lists the gold you gained', (await page.textContent('#nightGold')).includes('Good Boots, level 1'));
+  await shot(page, 'night-gold');
+  await page.waitForTimeout(450);
+  await page.tap('#homeBtn');
+  await shot(page, 'morning');
   await page.goto(BASE);
   check('a finished day cannot be carried on', (await page.textContent('#play')) === `Start day ${day + 1}`);
 }
@@ -185,6 +190,7 @@ await runPhoneCheck({
   orientations: ['landscape'], // upright it only asks you to turn the phone
   screens: [
     { name: 'playing', open: start },
+    { name: 'collection', open: async (page) => { await page.click('#collectionBtn'); }, overlay: '#collection' },
     { name: 'pause', open: async (page) => { await start(page); await page.click('#pauseBtn'); }, overlay: '#paused' },
     { name: 'died', path: '/?debug=1', overlay: '#dead', open: async (page) => {
       await start(page);
@@ -192,5 +198,5 @@ await runPhoneCheck({
       await page.locator('#dead').waitFor({ timeout: 30000 });
     } },
   ],
-  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'race') await race(page, ctx); },
+  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); },
 });

@@ -28,7 +28,7 @@ What pulled Oli back into Street Trash was that **some cards were permanent**, a
 
 - Low-poly 3D seen from above, in the style of the street test: rain, neon, torchlight, moving shadows
 - Landscape, with twin thumbsticks, as in the street test
-- Death starts a new day, and you try to beat yesterday
+- Death starts a new day. Nothing is tracked against yesterday (Oli, 2027-01-01): no live comparison, bonus or score to pass. Each city keeps your records
 - Gold cards are permanent and sit at the centre of the game
 - A city's difficulty stays the same until you escape it. Escaping unlocks a tougher city
 
@@ -36,7 +36,7 @@ What pulled Oli back into Street Trash was that **some cards were permanent**, a
 
 | Stage | Length | What happens |
 |---|---|---|
-| Morning | under 10 seconds | See yesterday's result, choose a starting gun, go |
+| Morning | under 10 seconds | See your gold cards and records, choose a starting gun, go |
 | The search | up to 10 minutes | Find 4 lift parts, level up, choose cards |
 | The tower lift | within the same 10 minutes | Carry all 4 parts to the tower to get up to the roof |
 | The roof | 2 minutes | Hold out until the chopper arrives: the last lift out |
@@ -52,21 +52,18 @@ The clock pauses while you choose a card. If the 10 minutes run out before you r
 - Parts are lost when you die.
 
 ### The city
-Downtown's streets are the same every day, so you learn them. Parts, weapon crates, wrecks, barricades and barrels move each day. **(call: this replaces the earlier idea of reshuffling the streets, because learning the map is part of beating yesterday)**
+Downtown's streets are the same every day, so you learn them. Parts, weapon crates, wrecks, barricades and barrels move each day. **(call: this replaces the earlier idea of reshuffling the streets, because learning the map is part of getting further)**
 
 Downtown is about 160 × 120 metres, built from hand-placed blocks: neon high street, car park, petrol station, basketball court, market alleys and the lift tower. You always start at the opposite side from the tower.
 
-## 4. Beating yesterday
+## 4. Score and records
 
 **Score:** 1 per second survived, 1 per walker, 2 per runner, 25 per giant, 150 per part, 500 for reaching the roof, 1,000 for escaping.
 
-- **Live comparison.** The game records your score every 5 seconds. During the next day you see how far ahead or behind you are *at the same moment* of yesterday's run.
-- **Passing yesterday.** When your score passes yesterday's final score, you get a "Past yesterday" moment and one free card choice. This happens once a day.
-- **No cheating the bonus.** The score to pass is yesterday's or half your best in that city, whichever is higher. Dying on purpose never makes the bonus easier than that.
 - **Your old body.** Yesterday's you is a zombie in a yellow coat, near where you fell. Kill it to get back one normal card you held yesterday, chosen at random (or a medkit if you held none). It has the health of a runner and is never closer than 25 metres to your start.
 - **Records.** Each city keeps your best score, longest day, most kills, fastest escape and the day you first escaped.
 
-On day 1 there is no comparison, bonus or old body.
+On day 1 there is no old body.
 
 ## 5. Cards
 
@@ -215,7 +212,7 @@ The horde grows from about 40 on the streets to 150 by minute 10, and up to 200 
 **The screen while playing**
 ```
 DAY 7   ♥ ███████░░          ║ 6:42          [Shotgun 12] [Medkit 1]
-Lift parts ■ ■ □ □       +38 on yesterday
+Lift parts ■ ■ □ □
 
                          (street)                    ◆ search area →
 
@@ -225,7 +222,7 @@ Lift parts ■ ■ □ □       +38 on yesterday
 **The morning screen**
 ```
 DAY 8                        Downtown
-Yesterday   6:42   318 kills   2 of 4 parts     Score to pass: 1,060
+Gold cards: 5 of 12     Best score 1,274   Longest day 6:42   Most kills 418
 New forever: Thick Skin 3, Second Look 1
 
 Starting gun:  [ Pistol ]  [ Shotgun ]  [ SMG 92/150 ]
@@ -245,7 +242,7 @@ Collection     Records     Settings
 - Your first Downtown escape unlocks the Docks. In release 1 the game says so and invites you to beat your records.
 - A city never changes difficulty by itself, so your growth is always felt there.
 - Each new city adds about 6 gold cards and 2 weapons, and is balanced for a player with around half of the previous cities' gold levels.
-- The day count carries on across cities. Yesterday's comparison uses your last day *in that city*.
+- The day count carries on across cities. Your old body comes from your last day *in that city*.
 - 666 Mode's horde size depends on what the iPhone can handle.
 
 ## 9. Look and sound
@@ -302,12 +299,12 @@ Write clean code, using the street test as reference rather than as a base.
 
 ## 12. Release 1
 
-**Included:** all of Downtown, the full day from morning to escape, 51 cards, 5 guns plus 2 burst guns, 3 zombie types, yesterday's comparison and old body, collection, records, settings, backup code, offline play.
+**Included:** all of Downtown, the full day from morning to escape, 51 cards, 5 guns plus 2 burst guns, 3 zombie types, old body, collection, records, settings, backup code, offline play.
 
 **Build order**
 1. The core of moving, shooting and the horde, with the speed target confirmed at 200 zombies on the real iPhone
 2. Cards, levelling and gold saving, on a single street. **Stop and play:** is gold versus normal a hard choice?
-3. Death, mornings and beating yesterday. **Stop and play:** do you want another day?
+3. Death, mornings and records. **Stop and play:** do you want another day?
 4. The full Downtown map, parts, lift and roof
 5. Guns, remaining cards, balance, sound and finishing
 

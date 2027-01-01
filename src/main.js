@@ -5,13 +5,15 @@ import { View } from './render/view.js';
 import { skipCard } from './rules/cards.js';
 import { advance, createDay, takeEvents } from './rules/day.js';
 import { restoreDay, snapshotDay } from './rules/resume.js';
-import { dayResult } from './rules/score.js';
+import { dayResult, newRecords, scoreOf } from './rules/score.js';
 import { openSave } from './save.js';
 import { frameSeconds } from './timing.js';
 import { Choice } from './ui/choice.js';
 import { drawCollection } from './ui/collection.js';
 import { cardById } from './data/cards.js';
-import { clock, drawHud, showNote, versus } from './ui/hud.js';
+import { drawMorning } from './ui/morning.js';
+import { drawNight } from './ui/night.js';
+import { drawHud, showNote } from './ui/hud.js';
 import { Controls } from './ui/input.js';
 
 const $ = id => document.getElementById(id);
@@ -22,7 +24,7 @@ try { storage = localStorage; } catch { /* blocked: the game still plays, and sa
 const save = openSave(storage);
 
 /** What a day needs from the save. */
-const given = () => { const { best, yesterday } = save.data.city.downtown; return { city: STREET, gold: save.data.gold, yesterday, best }; };
+const given = () => { const { yesterday } = save.data.city.downtown; return { city: STREET, gold: save.data.gold, yesterday }; };
 
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),
@@ -51,7 +53,7 @@ const game = {
     $('hud').hidden = mode !== 'play';
     if (mode !== 'play') game.controls.release();
     game.controls.active = mode === 'play';
-    if (mode === 'menu') drawMenu();
+    if (mode === 'menu') drawMorning(save, game.live ? { t: game.day.t, score: scoreOf(game.day) } : null);
     sound.pause(mode === 'paused');
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
@@ -67,12 +69,6 @@ const choice = new Choice({
 });
 game.choice = choice;
 
-function drawMenu() {
-  $('play').textContent = `${game.live ? 'Carry on' : 'Start'} day ${save.data.dayNo}`;
-  const note = { blocked: "Saving isn't working on this phone, so gold cards won't be kept.", recovered: 'Your last save was damaged, so the copy before it was used.' }[save.status];
-  $('saveNote').hidden = !note; $('saveNote').textContent = note ?? '';
-}
-
 function react(events) {
   let kills = 0;
   for (const e of events) {
@@ -85,17 +81,19 @@ function react(events) {
   if (kills > 2 && events.some(e => e.type === 'shot')) game.slow = Math.max(game.slow, 0.05);
 }
 
+let nightAt = 0;
+/** The firing thumb rests where the buttons appear, so early taps don't count. */
+const nightReady = () => performance.now() - nightAt > 400;
+
 function endDay() {
-  const { dayNo, yesterday } = game.day, result = dayResult(game.day), { t, kills, score } = result;
   // A speed test never counts
   if (!game.live) { game.home(); return; }
   game.live = false;
-  $('deadTitle').textContent = `Day ${dayNo} is over`;
-  $('deadText').textContent = `${score.toLocaleString('en-GB')} points${yesterday ? `, ${versus(score - yesterday.score).toLowerCase()}` : ''}. ${clock(t)} survived, ${kills} kills.`;
-  $('again').textContent = `Start day ${dayNo + 1}`;
+  const { dayNo, gained } = game.day, result = dayResult(game.day), beaten = newRecords(save.data.city.downtown, result);
   save.endDay(result);
+  drawNight({ dayNo, result, gained, beaten, gold: save.data.gold, city: save.data.city.downtown });
   game.mode = 'falling'; game.controls.release();
-  setTimeout(() => { if (game.mode === 'falling') game.setMode('dead'); }, 900);
+  setTimeout(() => { if (game.mode === 'falling') { game.setMode('dead'); nightAt = performance.now(); } }, 900);
 }
 
 let prev = 0;
@@ -126,7 +124,8 @@ function loop(now) {
 }
 
 $('play').onclick = () => { sound.start(); if (game.live) game.setMode('play'); else game.begin(); };
-$('again').onclick = () => { sound.start(); game.begin(); };
+$('again').onclick = () => { if (nightReady()) { sound.start(); game.begin(); } };
+$('homeBtn').onclick = () => { if (nightReady()) game.home(); };
 $('carryOn').onclick = () => { sound.start(); game.setMode('play'); };
 $('collectionBtn').onclick = () => { drawCollection(save.data.gold); game.setMode('collection'); };
 $('collectionBack').onclick = () => game.setMode('menu');
