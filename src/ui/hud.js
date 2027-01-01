@@ -1,3 +1,5 @@
+import { cardById } from '../data/cards.js';
+import { xpNeeded } from '../rules/cards.js';
 import { GUNS } from '../data/guns.js';
 
 const $ = id => document.getElementById(id);
@@ -8,7 +10,9 @@ export function drawHud(day) {
   const { hero } = day, gun = day.guns[day.gunIx];
   $('hpBar').firstElementChild.style.transform = `scaleX(${hero.hp / hero.maxHp})`;
   $('staminaBar').firstElementChild.style.transform = `scaleX(${hero.stamina / hero.maxStamina})`;
+  $('xpBar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, day.xp) / xpNeeded(day.level))})`;
   put($('dayNo'), `Day ${day.dayNo}`);
+  put($('bursts'), Object.entries(day.bursts).map(([id, s]) => `${cardById(id).name}, ${Math.ceil(s)} s`).join(' and '));
   put($('score'), `${clock(day.t)}, ${day.kills} ${day.kills === 1 ? 'kill' : 'kills'}`);
   put($('gunName'), GUNS[gun.id].name);
   put($('gunAmmo'), gun.reloading ? 'Reloading' : `${gun.ammo}`);

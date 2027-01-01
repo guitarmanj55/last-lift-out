@@ -4,35 +4,56 @@ import { STREET } from './data/street.js';
 import { View } from './render/view.js';
 import { skipCard } from './rules/cards.js';
 import { advance, createDay, takeEvents } from './rules/day.js';
+import { openSave } from './save.js';
 import { frameSeconds } from './timing.js';
+import { Choice } from './ui/choice.js';
+import { drawCollection } from './ui/collection.js';
 import { clock, drawHud } from './ui/hud.js';
 import { Controls } from './ui/input.js';
 
 const $ = id => document.getElementById(id);
 const portrait = matchMedia('(orientation: portrait)');
 const sound = new Sound();
+let storage = null;
+try { storage = localStorage; } catch { /* blocked: the game still plays, and says so */ }
+const save = openSave(storage);
 
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),
-  day: null, dayNo: 1, last: null, mode: 'menu', slow: 0, debug: null,
+  save, day: null, mode: 'menu', slow: 0, debug: null,
 
   newDay() {
-    game.day = createDay({ seed: Date.now() >>> 0, dayNo: game.dayNo, city: STREET });
+    game.day = createDay({ seed: Date.now() >>> 0, dayNo: save.data.dayNo, gold: save.data.gold, city: STREET });
     game.view.setDay(game.day);
     game.slow = 0; game.controls.release();
   },
-  /** menu, play, paused or dead */
+  /** menu, collection, play, choice, paused or dead */
   setMode(mode) {
     game.mode = mode;
-    for (const id of ['menu', 'paused', 'dead']) $(id).hidden = id !== mode;
+    for (const id of ['menu', 'collection', 'choice', 'paused', 'dead']) $(id).hidden = id !== mode;
     $('hud').hidden = mode !== 'play';
     if (mode !== 'play') game.controls.release();
+    game.controls.active = mode === 'play';
+    if (mode === 'menu') drawMenu();
     sound.pause(mode === 'paused');
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
   startSound() { sound.start(); },
   pause() { if (game.mode === 'play') game.setMode('paused'); },
 };
+
+const choice = new Choice({
+  firstGold: () => Object.keys(save.data.gold).length === 0,
+  keepGold(id) { save.addGold(id); navigator.storage?.persist?.().catch(() => {}); },
+  done(wasGold) { sound.start(); game.setMode('play'); if (wasGold) game.slow = 0.6; },
+});
+game.choice = choice;
+
+function drawMenu() {
+  $('play').textContent = `Start day ${save.data.dayNo}`;
+  const note = { blocked: "Saving isn't working on this phone, so gold cards won't be kept.", recovered: 'Your last save was damaged, so the copy before it was used.' }[save.status];
+  $('saveNote').hidden = !note; $('saveNote').textContent = note ?? '';
+}
 
 function react(events) {
   let kills = 0;
@@ -46,11 +67,11 @@ function react(events) {
 }
 
 function endDay() {
-  const { t, kills, dayNo } = game.day, was = game.last;
+  const { t, kills, dayNo } = game.day, was = save.data.city.downtown.yesterday;
   $('deadTitle').textContent = `Day ${dayNo} is over`;
   $('deadText').textContent = `${clock(t)} survived, ${kills} kills.${was ? ` Yesterday: ${clock(was.t)}, ${was.kills} kills.` : ''}`;
   $('again').textContent = `Start day ${dayNo + 1}`;
-  game.last = { t, kills }; game.dayNo = dayNo + 1;
+  save.endDay({ t, kills });
   game.mode = 'falling'; game.controls.release();
   setTimeout(() => { if (game.mode === 'falling') game.setMode('dead'); }, 900);
 }
@@ -67,7 +88,8 @@ function loop(now) {
   if (game.mode === 'play') {
     const input = game.debug?.test ? game.debug.autoplay() : game.controls.read((x, y) => game.view.aimAt(day, x, y));
     advance(day, input, simDt);
-    while (day.phase === 'choice') skipCard(day); // until the card screen exists
+    // The speed test never stops for cards
+    while (game.debug?.test && day.phase === 'choice') skipCard(day);
     // Keep the tap if this frame was too short for a step
     game.controls.swap = input.swap;
     drawHud(day);
@@ -78,12 +100,15 @@ function loop(now) {
   const hurt = $('hurt'), o = Number(hurt.style.opacity);
   if (o > 0) hurt.style.opacity = Math.max(0, o - dt * 3);
   if (game.mode === 'play') game.debug?.frame(ms);
+  if (game.mode === 'play' && day.phase === 'choice') { game.setMode('choice'); choice.open(day); }
 }
 
 const start = () => { sound.start(); game.newDay(); game.setMode('play'); };
 $('play').onclick = start;
 $('again').onclick = start;
 $('carryOn').onclick = () => { sound.start(); game.setMode('play'); };
+$('collectionBtn').onclick = () => { drawCollection(save.data.gold); game.setMode('collection'); };
+$('collectionBack').onclick = () => game.setMode('menu');
 $('pauseBtn').onclick = () => game.pause();
 $('gunBtn').onclick = () => { game.controls.swap = true; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });

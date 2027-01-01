@@ -3,7 +3,7 @@
    icons and other files are cache-first. Bump CACHE on every release and list every file
    the app needs in SHELL, or the app breaks offline. Only ever delete this app's own
    caches ("last-lift-out-"): GitHub Pages shares one origin between all of Oli's apps. */
-var CACHE = "last-lift-out-v1";
+var CACHE = "last-lift-out-v2";
 var SHELL = [
   "./",
   "index.html",
@@ -34,7 +34,10 @@ var SHELL = [
   "src/rules/rng.js",
   "src/save.js",
   "src/timing.js",
+  "src/ui/choice.js",
+  "src/ui/collection.js",
   "src/ui/hud.js",
+  "src/ui/icons.js",
   "src/ui/input.js",
   "vendor/three.module.min.js"
 ];

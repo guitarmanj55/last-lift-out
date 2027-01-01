@@ -2,6 +2,9 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
+// Two halves that can run side by side: `node tests/e2e.mjs controls` and `node tests/e2e.mjs cards`. No name runs both, one after the other
+const PART = process.argv[2], PORT = PART === 'cards' ? 9151 : 9150, BASE = `http://127.0.0.1:${PORT}/`;
+
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
   check('portrait asks you to turn the phone', await page.getByText('Turn your phone sideways').isVisible());
@@ -15,14 +18,14 @@ const shot = (page, n) => page.screenshot({ path: fileURLToPath(new URL(`../../e
 async function play(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.setViewportSize({ width: 874, height: 340 });
-  await page.goto('http://127.0.0.1:9150/');
+  await page.goto(BASE);
   await page.tap('#menu .speed');
   await page.waitForSelector('#dbgTest');
   const box = await page.locator('#dbgTest').boundingBox();
   check('Speed test opens from the plain address and fits beside Safari bars', box.y >= 0 && box.y + box.height <= 340, JSON.stringify(box));
   await shot(page, 'speed-menu');
   await page.setViewportSize({ width: 874, height: 402 });
-  await page.goto('http://127.0.0.1:9150/?debug=1');
+  await page.goto(`${BASE}?debug=1`);
   await page.waitForFunction(() => window.debug);
   await page.waitForTimeout(400);
   await shot(page, 'menu');
@@ -31,7 +34,8 @@ async function play(page, { check }) {
   const state = () => page.evaluate(() => { const { day: d, mode, controls } = window.debug; return { mode, t: d.t, x: d.hero.x, stamina: d.hero.stamina, kills: d.kills, gun: d.guns[d.gunIx].id, dayNo: d.dayNo, sticks: controls.sticks.map((s) => [s.id, s.x, s.y]) }; });
 
   await page.tap('#play');
-  await page.evaluate(() => { window.debug.day.hero.hp = 1e6; });
+  // No level-ups here: this part is about the controls
+  await page.evaluate(() => { window.debug.day.hero.hp = 1e6; window.debug.day.xp = -1e9; });
   await page.waitForTimeout(6000);
   await touch('touchStart', [[150, 280, 1]]);
   await touch('touchStart', [[150, 280, 1], [720, 280, 2]]);
@@ -90,9 +94,58 @@ async function play(page, { check }) {
   check('the next day starts fresh', s.dayNo === 2 && s.kills === 0 && s.t < 1, JSON.stringify(s));
 }
 
+// Level up, choose, and keep a gold card through a sudden close
+async function cards(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug);
+  await page.evaluate(() => window.debug.save.endDay({ t: 1, kills: 0 }));
+  const day = await page.evaluate(() => window.debug.save.data.dayNo);
+  await page.evaluate(() => { window.debug.newDay(); window.debug.setMode('play'); });
+  const offer = (ids) => page.evaluate((list) => { const { day } = window.debug; day.target = 0; day.choices.push('level'); return new Promise((ok) => { const wait = () => { if (document.getElementById('choice').hidden) { requestAnimationFrame(wait); return; } if (list) { day.offer = list; window.debug.choice.draw(); } const card = document.querySelector('[data-card]'); card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); card.click(); ok(day.phase); }; wait(); }); }, ids);
+  check('a tap the moment the cards appear chooses nothing', await offer(['hairTrigger', 'thickSkin', 'glassCannon']) === 'choice');
+  await page.waitForTimeout(600);
+  await shot(page, 'choice');
+  const t = await page.evaluate(() => window.debug.day.t);
+  await page.waitForTimeout(300);
+  check('the clock stops while choosing', t === await page.evaluate(() => window.debug.day.t));
+  const fits = await page.evaluate(() => [...document.querySelectorAll('.plate, .sheetTop button')].filter((e) => e.offsetParent).every((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth && e.scrollHeight <= e.clientHeight + 1 && b.height >= 44; }));
+  check('every plate and button fits the screen', fits);
+  await page.tap('#redraw');
+  check('a redraw is used up', (await page.textContent('#redraw')) === 'Redraw (2)');
+  await page.waitForTimeout(450);
+  await page.tap('[data-card]:not(.gold)');
+  check('a card for today goes straight back to the fight', await page.evaluate(() => window.debug.mode) === 'play');
+  await offer(['hairTrigger', 'thickSkin', 'glassCannon']);
+  await page.waitForTimeout(450);
+  const before = await page.evaluate(() => window.debug.save.data.gold.thickSkin ?? 0);
+  await page.tap('[data-card=thickSkin]');
+  await page.waitForTimeout(200);
+  await shot(page, 'gold');
+  // Closed at once, in the middle of the celebration
+  await page.goto(BASE);
+  await page.tap('#collectionBtn');
+  check('the gold card survives a sudden close', (await page.getAttribute('[data-gold=thickSkin] .foot', 'aria-label')) === `Level ${before + 1} of 5`);
+  await shot(page, 'collection');
+  await page.tap('#collectionBack');
+  check('the day number is kept too', (await page.textContent('#play')) === `Start day ${day}`);
+}
+
+const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
+
 await runPhoneCheck({
   name: 'last-lift-out',
   appDir: fileURLToPath(new URL('..', import.meta.url)),
-  port: 9150,
-  flow: async (page, ctx) => { await shell(page, ctx); await play(page, ctx); },
+  port: PORT,
+  orientations: ['landscape'], // upright it only asks you to turn the phone
+  screens: [
+    { name: 'playing', open: start },
+    { name: 'pause', open: async (page) => { await start(page); await page.click('#pauseBtn'); }, overlay: '#paused' },
+    { name: 'died', path: '/?debug=1', overlay: '#dead', open: async (page) => {
+      await start(page);
+      await page.evaluate(() => { const d = window.debug.day; d.target = 200; d.hero.hp = 1; });
+      await page.locator('#dead').waitFor({ timeout: 30000 });
+    } },
+  ],
+  flow: async (page, ctx) => { if (PART !== 'cards') { await shell(page, ctx); await play(page, ctx); } if (PART !== 'controls') await cards(page, ctx); },
 });

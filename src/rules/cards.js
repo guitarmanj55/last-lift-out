@@ -25,7 +25,7 @@ export function refreshStats(day) {
   hero.hp = Math.min(hero.hp, hero.maxHp); hero.stamina = Math.min(hero.stamina, hero.maxStamina);
 }
 
-export const xpNeeded = level => 8 + 4 * level;
+export const xpNeeded = level => 12 * level;
 
 export function gainXp(day, xp) {
   day.xp += xp * day.stats.xp;
@@ -79,9 +79,12 @@ export function redraw(day) {
 
 /** Opens the next waiting choice, or goes back to playing. */
 export function nextChoice(day) {
-  const more = day.choices.length > 0;
-  day.phase = more ? 'choice' : 'play';
-  day.offer = more ? makeOffer(day) : null;
+  day.offer = null;
+  while (day.choices.length && !day.offer) {
+    const offer = makeOffer(day);
+    if (offer.length) day.offer = offer; else day.choices.shift();
+  }
+  day.phase = day.offer ? 'choice' : 'play';
 }
 
 export function skipCard(day) {

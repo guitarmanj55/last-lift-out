@@ -73,6 +73,8 @@ export class Fx {
     for (let k = 0; k < 40; k++) { const a = rand(0, 6.3), v = rand(3, 13); this.bit(x, 0.8, z, Math.cos(a) * v, rand(3, 11), Math.sin(a) * v, rand(0.07, 0.24), k % 3 ? 0x2a2320 : 0xb02a1a, rand(1, 2)); }
   }
 
+  gold(x, z) { this.flash(x, 3, z, 420, 1.1, 0xffb52e); }
+
   /** Returns how hard the event should shake the camera. */
   show(e) {
     if (e.type === 'hit') this.blood(e.x, e.z, e.dx, e.dz, 2);

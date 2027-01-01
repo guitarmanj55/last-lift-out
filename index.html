@@ -28,7 +28,9 @@
     <div class="dayNo" id="dayNo"></div>
     <div class="bar" id="hpBar" role="img" aria-label="Health"><i></i></div>
     <div class="bar thin" id="staminaBar" role="img" aria-label="Stamina"><i></i></div>
+    <div class="bar thin" id="xpBar" role="img" aria-label="Progress to next level"><i></i></div>
     <div id="score"></div>
+    <div id="bursts"></div>
   </div>
   <button type="button" id="pauseBtn">Pause</button>
   <button type="button" id="gunBtn" aria-label="Swap gun"><b id="gunName"></b><span id="gunAmmo"></span></button>
@@ -37,10 +39,19 @@
 <div class="over" id="menu">
   <h1>Last Lift Out</h1>
   <p>Left thumb moves; push further to sprint. Right thumb aims and fires.</p>
-  <div class="row"><button type="button" class="go" id="play">Start day 1</button><button type="button" class="speed">Speed test</button></div>
+  <div class="row"><button type="button" class="go" id="play">Start day 1</button><button type="button" id="collectionBtn">Gold cards</button><button type="button" class="speed">Speed test</button></div>
+  <p id="saveNote" hidden></p>
 </div>
 <div class="over" id="paused" hidden><h1>Paused</h1><div class="row"><button type="button" class="go" id="carryOn">Carry on</button><button type="button" class="speed">Speed test</button></div></div>
 <div class="over" id="dead" hidden><h1 id="deadTitle"></h1><p id="deadText"></p><button type="button" class="go" id="again"></button></div>
+<div class="sheet" id="choice" hidden>
+  <div class="sheetTop"><h1 id="levelNo"></h1><p id="goldHint" hidden>Gold cards are yours forever</p><button type="button" id="redraw"></button><button type="button" id="skip">Skip</button></div>
+  <div id="plates"></div>
+</div>
+<div class="sheet" id="collection" hidden>
+  <div class="sheetTop"><h1>Gold cards</h1><p id="found"></p><button type="button" id="collectionBack">Back</button></div>
+  <ul id="shelf"></ul>
+</div>
 <div id="debug" hidden></div>
 <div id="turn"><p>Turn your phone sideways</p></div>
 <script type="module" src="src/main.js"></script>

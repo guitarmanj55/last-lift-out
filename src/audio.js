@@ -29,6 +29,19 @@ export class Sound {
       o.connect(og).connect(this.out); o.start(t); o.stop(t + len);
     }
   }
+  /** Soft bell notes, one after another. */
+  notes(list, gap, vol) {
+    const ac = this.ac;
+    if (!ac) return;
+    list.forEach((f, i) => {
+      const t = ac.currentTime + i * gap;
+      for (const [k, v] of [[1, vol], [2.01, vol * 0.35]]) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+        o.connect(g).connect(this.out); o.start(t); o.stop(t + 1.15);
+      }
+    });
+  }
   /** Plays what just happened. */
   play(events) {
     for (const e of events) {
@@ -36,6 +49,9 @@ export class Sound {
       else if (e.type === 'boom') this.boom();
       else if (e.type === 'kill' || e.type === 'hit') this.hit();
       else if (e.type === 'bite') this.bite();
+      else if (e.type === 'level') this.notes([330, 440], 0.07, 0.12);
+      else if (e.type === 'card') this.notes([392], 0, 0.12);
+      else if (e.type === 'gold') this.notes([392, 494, 587, 784, 988], 0.09, 0.2);
       else if (e.type === 'reload' || e.type === 'swap') this.burst(3000, 0.05, 0.12, 0, 'bandpass');
     }
   }

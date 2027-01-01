@@ -1,0 +1,61 @@
+// The card choice: three lift plates. Lit buttons show the levels you already hold.
+import { cardById } from '../data/cards.js';
+import { held, pickCard, redraw, redrawsLeft, skipCard } from '../rules/cards.js';
+import { iconFor } from './icons.js';
+
+const $ = id => document.getElementById(id);
+const GUARD_MS = 350, GOLD_HOLD_MS = 700;
+
+/** One lift button per level: lit if held, a dot on the one you would gain. */
+export function pips(level, max, next = false) {
+  if (!Number.isFinite(max) || max < 2) return '';
+  return `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<b class="${i < level ? 'on' : next && i === level ? 'next' : ''}"></b>`).join('')}</span>`;
+}
+
+export function lasts(card, level) {
+  const of = Number.isFinite(card.max) && card.max > 1 ? `, level ${level} of ${card.max}` : '';
+  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun} card`, burst: '30 seconds', cursed: 'Today, cursed' }[card.type];
+}
+
+const plate = (day, id) => {
+  const c = cardById(id), have = held(day, c);
+  return `<button type="button" class="plate ${c.type}" data-card="${id}">${iconFor(c)}<span class="name">${c.name}</span><span class="what">${c.text(have + 1)}</span><span class="foot">${pips(have, c.max, true)}${lasts(c, have + 1)}</span></button>`;
+};
+
+export class Choice {
+  /** keepGold(id) must save the card; done() runs when no choice is left. */
+  constructor({ keepGold, done, firstGold }) {
+    Object.assign(this, { keepGold, done, firstGold, day: null, openedAt: 0, tooSoon: false, busy: false });
+    // A thumb that was firing when the cards came up must not choose one
+    $('choice').addEventListener('pointerdown', () => { this.tooSoon = performance.now() - this.openedAt < GUARD_MS; }, true);
+    $('plates').addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (b) this.pick(b); });
+    $('redraw').onclick = () => { if (this.ready() && redraw(this.day)) this.draw(); };
+    $('skip').onclick = () => { if (this.ready()) { skipCard(this.day); this.next(); } };
+  }
+
+  ready() { return !this.busy && !this.tooSoon && performance.now() - this.openedAt >= GUARD_MS; }
+
+  open(day) { this.day = day; this.busy = false; this.draw(); }
+
+  draw() {
+    const { day } = this, left = redrawsLeft(day), gold = day.offer.some(id => cardById(id).type === 'gold');
+    this.openedAt = performance.now(); this.tooSoon = false;
+    $('levelNo').textContent = `Level ${day.level - day.choices.length + 1}`;
+    $('goldHint').hidden = !(gold && this.firstGold());
+    $('redraw').textContent = `Redraw (${left})`; $('redraw').disabled = left <= 0;
+    $('plates').innerHTML = day.offer.map(id => plate(day, id)).join('');
+  }
+
+  pick(button) {
+    const id = button.dataset.card, c = cardById(id);
+    if (!this.ready() || !pickCard(this.day, id)) return;
+    if (c.type !== 'gold') { this.next(); return; }
+    // Saved before anything is celebrated
+    this.keepGold(id);
+    this.busy = true;
+    button.classList.add('won'); button.querySelector('.next')?.classList.replace('next', 'on');
+    setTimeout(() => { this.busy = false; this.next(true); }, GOLD_HOLD_MS);
+  }
+
+  next(wasGold = false) { if (this.day.phase === 'choice') this.draw(); else this.done(wasGold); }
+}

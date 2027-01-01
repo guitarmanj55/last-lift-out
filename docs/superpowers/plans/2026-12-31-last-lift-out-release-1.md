@@ -148,7 +148,7 @@ test('at most 3 redraws, plus 1 for each Second Look level', () => {});
 ```
 - [ ] **Step 3:** Implement `makeOffer` in this order: if `goldDry >= 3`, or it is day 1's first level-up, one random slot is gold. Every other slot rolls once: gold 12% (if none yet), cursed 5%, burst 10%, rare `6% + 2 × Lucky Break`, otherwise normal, which includes the next gun card. An empty pool falls back to normal, then to burst. `goldDry` counts level-ups where no draw, including redraws, showed gold. The guarantee covers the first draw only, so redrawing can lose it
 - [ ] **Step 4:** Only cards in `day.enabled` can be offered, so unfinished effects never reach a player. Enable now: Thick Skin, Iron Lungs, Good Boots, Steady Hands, Quick Fingers, Quick Study, Second Look, Lucky Break, Hot Loads, Hair Trigger, Soft Spot, Hollow Point, Heavy Hitter, Padding, Slow Drip, Quick Step, Second Wind, Night School, Glass Cannon and Red Mist. Tests that count the deck enable everything
-- [ ] **Step 5:** Add XP to `stepDay`: walker 1, runner 2, giant 25, times `stats.xp`. The next level needs `8 + 4 × level`. Reaching it queues a choice in `day.choices` and sets phase `choice`, which stops the clock
+- [ ] **Step 5:** Add XP to `stepDay`: walker 1, runner 2, giant 25, times `stats.xp`. The next level needs `12 × level` (was `8 + 4 × level`: simulated days gave 11 level-ups in the first minute). Reaching it queues a choice in `day.choices` and sets phase `choice`, which stops the clock
 - [ ] **Step 6:** Run `npm test`. Expected: pass. Commit: `rules: cards, stats and levelling`
 
 ### Task 5: Saving

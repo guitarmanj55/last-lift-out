@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_CARDS, CARDS, READY, cardById } from '../src/data/cards.js';
-import { makeOffer, pickCard, redraw, redrawsLeft, skipCard, statsFor } from '../src/rules/cards.js';
+import { makeOffer, pickCard, redraw, redrawsLeft, skipCard, statsFor, xpNeeded } from '../src/rules/cards.js';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie } from '../src/rules/horde.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
@@ -137,12 +137,29 @@ test('two levels at once give two choices, one after the other', () => {
   const d = newDay();
   for (let i = 0; i < 2; i++) hurtZombie(d, putZombie(d, 'giant', 9, 0), slay);
   stepDay(d, still, STEP);
-  assert.equal(d.level, 4);
+  assert.equal(d.level, 3);
   const first = d.offer;
   pickCard(d, first[0]);
   assert.equal(d.phase, 'choice');
-  skipCard(d); skipCard(d);
+  skipCard(d);
   assert.equal(d.phase, 'play');
+});
+
+test('18 level-ups take about 2,000 XP, a full day of play', () => {
+  let total = 0;
+  for (let l = 1; l <= 18; l++) total += xpNeeded(l);
+  assert.ok(total > 1800 && total < 2300, `${total}`);
+});
+
+test('with no cards left to offer, play carries on instead of showing an empty choice', () => {
+  const d = newDay({ enabled: ['glassCannon'] });
+  levelUp(d);
+  assert.deepEqual(d.offer, ['glassCannon']);
+  pickCard(d, 'glassCannon');
+  while (d.phase === 'choice') skipCard(d);
+  d.choices.push('level', 'level');
+  stepDay(d, still, STEP);
+  assert.deepEqual([d.phase, d.choices.length, d.offer], ['play', 0, null]);
 });
 
 test('dying in the same moment cancels the choice', () => {

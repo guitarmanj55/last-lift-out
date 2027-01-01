@@ -22,7 +22,7 @@ export class Controls {
   constructor(pad, knobL, knobR) {
     this.pad = pad;
     this.sticks = [{ el: knobL, max: FOLLOW[0], id: null, x: 0, y: 0 }, { el: knobR, max: FOLLOW[1], id: null, x: 0, y: 0 }];
-    this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.swap = false;
+    this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.swap = false; this.active = false;
     pad.addEventListener('pointerdown', e => this.down(e));
     pad.addEventListener('pointermove', e => this.move(e));
     for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, e => this.up(e));
@@ -41,6 +41,8 @@ export class Controls {
 
   move(e) {
     if (e.pointerType === 'mouse') { Object.assign(this.mouse, { x: e.clientX, y: e.clientY, used: true }); return; }
+    // A thumb kept down through a card choice carries on where it is
+    if (this.active && e.buttons && this.sticks.every(s => s.id !== e.pointerId)) this.down(e);
     for (const s of this.sticks) if (s.id === e.pointerId) this.drag(s, e);
   }
 

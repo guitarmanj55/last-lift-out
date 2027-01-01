@@ -53,7 +53,7 @@ export class View {
   /** dt is real time for the camera and rain; simDt slows with the game. */
   draw(day, events, dt, simDt = dt) {
     this.time += dt;
-    for (const e of events) { this.shake = Math.min(1, this.shake + this.fx.show(e)); if (e.type === 'shot') this.hero.recoil = 1; }
+    for (const e of events) { this.shake = Math.min(1, this.shake + this.fx.show(e)); if (e.type === 'shot') this.hero.recoil = 1; if (e.type === 'gold') this.fx.gold(day.hero.x, day.hero.z); }
     const hero = seenHero(day);
     this.hero.update(day, hero, simDt); this.horde.update(day); this.fx.update(simDt); this.city.update(dt, hero.x, hero.z);
     day.barrels.forEach((b, i) => { this.barrels[i].visible = !b.gone; });

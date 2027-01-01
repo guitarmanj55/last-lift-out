@@ -66,7 +66,7 @@ export function stepDay(day, input, dt) {
   day.spawnBank = Math.min(8, day.spawnBank + dt * SPAWN_RATE);
   while (day.spawnBank >= 1 && day.alive < target) { day.spawnBank--; if (spawnZombie(day) < 0) break; }
   stepHorde(day, dt, dmg => hurtHero(day, dmg));
-  if (day.phase === 'play' && day.choices.length) nextChoice(day);
+  if (day.phase === 'play' && day.choices.length) { nextChoice(day); if (day.offer) day.events.push({ type: 'level', level: day.level }); }
 }
 
 function moveHero(day, input, dt) {
