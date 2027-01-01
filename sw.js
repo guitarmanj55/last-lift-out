@@ -32,6 +32,7 @@ var SHELL = [
   "src/rules/day.js",
   "src/rules/horde.js",
   "src/rules/rng.js",
+  "src/save.js",
   "src/timing.js",
   "src/ui/hud.js",
   "src/ui/input.js",
