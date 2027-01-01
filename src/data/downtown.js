@@ -1,4 +1,4 @@
-// Downtown, 160 x 120 metres. North is -z, the top of the screen. The streets never change; layOut() in rules/city.js adds each day's wrecks, barricades, barrels and crates.
+// Downtown, 160 x 120 metres. North is -z, the top of the screen. The streets never change; layOut() in rules/city.js adds each day's wrecks, barricades and barrels.
 //
 //   north street      z -52..-40     west street    x -58..-47
 //   neon high street  z -16..-2      middle street  x -12..-1
@@ -63,11 +63,12 @@ export const DOWNTOWN = {
     { along: 'x', from: -76, to: 76, mid: -46, off: 3.6 }, { along: 'x', from: -76, to: 76, mid: -9, off: 4.6 }, { along: 'x', from: -60, to: 76, mid: 28, off: 3.6 },
     { along: 'z', from: -38, to: 56, mid: -52.5, off: 3.2 }, { along: 'z', from: -38, to: 56, mid: -6.5, off: 3.2 }, { along: 'z', from: -38, to: 56, mid: 43.5, off: 3.2 },
   ],
-  crateSpots: [[-70, 9], [-53, -46], [-30, 8], [2, -43], [30, -50], [43, -30], [52, -30], [77, -30], [43, 15], [26.5, 11.5], [-6, 15], [-52, 50], [30, 41], [43, 50], [70, 41], [-20, 26], [0, 55]].map(([x, z]) => ({ x, z })),
+  // For a barrel that finds no room in the streets
+  spareSpots: [[-70, 9], [-53, -46], [-30, 8], [2, -43], [30, -50], [43, -30], [52, -30], [77, -30], [43, 15], [26.5, 11.5], [-6, 15], [-52, 50], [30, 41], [43, 50], [70, 41], [-20, 26], [0, 55]].map(([x, z]) => ({ x, z })),
   // Standing water: shocks reach further here with the right card
   puddles: [[-70, -45, 2], [-45, -48, 1.6], [-22, -44, 2.2], [3, -48, 1.8], [22, -43.5, 1.7], [50, -47, 2.2], [70, -44, 1.8], [-66, -11, 1.8], [-38, -7, 2.3], [-20, -12, 1.7], [5, -6, 2], [24, -11, 2.2], [56, -8, 1.9], [72, -12, 1.7],
     [-54, 24, 2], [-38, 30, 2.1], [-18, 24.5, 1.6], [6, 29, 2.2], [28, 25, 1.8], [56, 30, 2], [72, 26, 1.7], [-53, 4, 2], [-51, -30, 1.7], [-5, 8, 1.8], [-8, 44, 2], [44, 2, 2], [42, 42, 1.8], [-68, 13, 2.2], [-30, 11, 1.8], [52, -24, 1.7]].map(([x, z, r]) => ({ x, z, r })),
-  daily: { wrecks: 20, barricades: 7, barrels: 26, crates: 6 },
+  daily: { wrecks: 20, barricades: 7, barrels: 26 },
   horde: t => Math.min(150, 40 + Math.floor(t / 600 * 110)),
   wander: t => Math.max(0, 0.55 - t / 700), // share of newcomers that haven't noticed you yet
 };

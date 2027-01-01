@@ -1,7 +1,7 @@
 // The card choice: three lift plates. Lit buttons show the levels you already hold.
 import { cardById } from '../data/cards.js';
 import { shortName } from '../data/guns.js';
-import { held, pickCard, redraw, redrawsLeft, skipCard } from '../rules/cards.js';
+import { held, isNew, pickCard, redraw, redrawsLeft, skipCard } from '../rules/cards.js';
 import { iconFor } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -15,18 +15,18 @@ export function pips(level, max, next = false) {
 
 export function lasts(card, level) {
   const of = Number.isFinite(card.max) && card.max > 1 ? `, level ${level} of ${card.max}` : '';
-  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun && shortName(card.gun)} card`, burst: '30 seconds', cursed: 'Today, cursed' }[card.type];
+  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun && shortName(card.gun)} card`, burst: '30 seconds', cursed: 'Today, cursed', weapon: 'Your gun for today' }[card.type];
 }
 
 const plate = (day, id) => {
   const c = cardById(id), have = held(day, c);
-  return `<button type="button" class="plate ${c.type}" data-card="${id}">${iconFor(c)}<span class="name">${c.name}</span><span class="what">${c.text(have + 1)}</span><span class="foot">${pips(have, c.max, true)}${lasts(c, have + 1)}</span></button>`;
+  return `<button type="button" class="plate ${c.type}" data-card="${id}">${isNew(day, id) ? '<span class="tag">New</span>' : ''}${iconFor(c)}<span class="name">${c.name}</span><span class="what">${c.text(have + 1)}</span><span class="foot">${pips(have, c.max, true)}${lasts(c, have + 1)}</span></button>`;
 };
 
 export class Choice {
-  /** keepGold(id) must save the card, changed() the day so far; done() runs when no choice is left. */
-  constructor({ keepGold, changed, done, firstGold }) {
-    Object.assign(this, { keepGold, changed, done, firstGold, day: null, openedAt: 0, tooSoon: false, busy: false });
+  /** keepGold(id) and keepCard(id) must save a gold or a new card, changed() the day so far; done() runs when no choice is left. */
+  constructor({ keepGold, keepCard, changed, done, firstGold }) {
+    Object.assign(this, { keepGold, keepCard, changed, done, firstGold, day: null, openedAt: 0, tooSoon: false, busy: false });
     // A thumb that was firing when the cards came up must not choose one
     $('choice').addEventListener('pointerdown', () => { this.tooSoon = performance.now() - this.openedAt < GUARD_MS; }, true);
     $('plates').addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (b) this.pick(b); });
@@ -43,7 +43,7 @@ export class Choice {
     this.openedAt = performance.now(); this.tooSoon = false;
     const why = day.choices[0], levels = day.choices.filter(c => c === 'level').length;
     $('levelNo').textContent = why === 'escape' ? 'You escaped' : why === 'free' ? 'Head Start' : `Level ${day.level - levels + 1}`;
-    $('choiceHint').textContent = why === 'escape' ? 'Keep one of these forever' : why === 'free' ? 'A free card to begin with' : gold && this.firstGold() ? 'Gold cards are yours forever' : '';
+    $('choiceHint').textContent = why === 'escape' ? 'Keep one of these forever' : why === 'free' ? 'A free card to begin with' : gold && this.firstGold() ? 'Gold cards are yours forever' : day.offer.some(id => isNew(day, id)) ? 'Take a new card and it can turn up every day' : '';
     $('redraw').hidden = why !== 'level';
     $('redraw').textContent = `Redraw (${left})`; $('redraw').disabled = left <= 0;
     $('plates').innerHTML = day.offer.map(id => plate(day, id)).join('');
@@ -51,8 +51,9 @@ export class Choice {
   }
 
   pick(button) {
-    const id = button.dataset.card, c = cardById(id);
+    const id = button.dataset.card, c = cardById(id), fresh = isNew(this.day, id);
     if (!this.ready() || !pickCard(this.day, id)) return;
+    if (fresh && c.type !== 'gold') this.keepCard(id);
     if (c.type !== 'gold') { this.next(); return; }
     // Saved before anything is celebrated
     this.keepGold(id); this.changed();

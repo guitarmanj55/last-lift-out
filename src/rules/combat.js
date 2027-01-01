@@ -3,7 +3,7 @@ import { KINDS, ZOMBIES } from '../data/zombies.js';
 import { gainXp, returnCard } from './cards.js';
 import { clearWay, rayStop } from './city.js';
 import { blastSoon, CHAIN, FINISH, fullHp, ignite, lightOil, shockFrom } from './effects.js';
-import { burstGun, dropGun, gunStats, inHand } from './guns.js';
+import { gunStats, inHand } from './guns.js';
 import { dropFrom, hitCar, makeNoise } from './quest.js';
 import { ALIVE, DEAD } from './horde.js';
 
@@ -38,13 +38,12 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0, stun = 0.
   h.state[i] = DEAD; h.t[i] = 0; h.fall[i] = 0.01; h.fallX[i] = dz; h.fallZ[i] = -dx; h.vy[i] = up;
   h.fallTo[i] = Math.PI / 2 + (up > 5 ? Math.PI * 2 : 0);
   day.alive--; day.kills++;
-  if (day.credit) day.gunKills[day.credit] = (day.gunKills[day.credit] ?? 0) + 1;
   if (h.burn[i] > 0 && day.stats.chain) blastSoon(day, h.x[i], h.z[i], CHAIN);
   h.burn[i] = 0;
   day.hero.stamina = Math.min(day.hero.maxStamina, day.hero.stamina + day.stats.breath);
   day.points += ZOMBIES[kind].points;
   gainXp(day, ZOMBIES[kind].xp);
-  day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0, gun: day.credit, count: day.gunKills[day.credit] });
+  day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0 });
   dropFrom(day, i);
   if (kind === 'old') returnCard(day);
   return true;
@@ -59,35 +58,24 @@ export function hurtHero(day, dmg) {
   if (hero.hp <= 0) { day.phase = 'dead'; day.choices = []; day.offer = null; day.events.push({ type: 'dead' }); }
 }
 
-export function swapGun(day) {
-  if (day.guns.length < 2 || burstGun(day)) return;
-  day.guns[day.gunIx].reloading = 0;
-  day.gunIx = (day.gunIx + 1) % day.guns.length;
-  day.hero.cool = Math.max(day.hero.cool, 0.2);
-  day.events.push({ type: 'swap', gun: day.guns[day.gunIx].id });
-}
-
 export function stepGuns(day, firing, dt) {
-  const gun = inHand(day), g = gunStats(day, gun.id), { hero } = day, more = gun.spare ?? Infinity;
+  const gun = inHand(day), g = gunStats(day, gun.id), { hero } = day;
   hero.cool -= dt; hero.quiet = firing ? 0 : hero.quiet + dt;
   // Topping up gives way to firing; an empty gun has to finish
   if (firing && gun.ammo > 0) gun.reloading = 0;
   if (gun.reloading > 0) {
     gun.reloading -= dt;
-    if (gun.reloading <= 0) { const take = Math.min(g.mag - gun.ammo, more); gun.reloading = 0; gun.ammo += take; if (gun.spare !== undefined) gun.spare -= take; }
+    if (gun.reloading <= 0) { gun.reloading = 0; gun.ammo = g.mag; }
     return;
   }
   if (firing && hero.cool < 1e-6 && gun.ammo > 0) shoot(day, gun, g);
-  if (gun.ammo === 0 && more === 0) dropGun(day);
-  else if (more > 0 && (gun.ammo === 0 || (gun.ammo < g.mag && hero.quiet > TOP_UP_AFTER))) { gun.reloading = g.reload / day.stats.reload; day.events.push({ type: 'reload', gun: gun.id }); }
+  if (gun.ammo === 0 || (gun.ammo < g.mag && hero.quiet > TOP_UP_AFTER)) { gun.reloading = g.reload / day.stats.reload; day.events.push({ type: 'reload', gun: gun.id }); }
 }
 
 function shoot(day, gun, g) {
   const { hero, rng, stats } = day, sx = Math.sin(hero.aim), sz = Math.cos(hero.aim), rays = [];
   const ox = hero.x + sx * 0.3 + sz * 0.1, oz = hero.z + sz * 0.3 - sx * 0.1;
   gun.ammo--; day.shots++; hero.cool = g.every / stats.rate;
-  // Only a found gun's own kills count towards starting with it
-  day.credit = gun === day.guns[1] ? gun.id : null;
   const spread = g.spread + (g.move && Math.hypot(hero.vx, hero.vz) > 1 ? g.move : 0), volleys = 1 + (g.twin ?? 0) + (g.echo && day.shots % g.echo === 0 ? 1 : 0);
   for (let v = 0; v < volleys; v++) {
     const side = volleys > 1 ? (v - (volleys - 1) / 2) * 2 * SIDE : 0;
@@ -96,7 +84,6 @@ function shoot(day, gun, g) {
       fly(day, gun, g, { x: ox + sz * side, z: oz - sx * side, dx: Math.sin(a), dz: Math.cos(a) }, rays);
     }
   }
-  day.credit = null;
   if (g.pellets > 1) { hero.vx -= sx * 2.2; hero.vz -= sz * 2.2; }
   makeNoise(day, ox, oz, g.noise);
   day.events.push({ type: 'shot', gun: gun.id, wide: g.pellets > 1, x: ox, z: oz, aim: hero.aim, rays });

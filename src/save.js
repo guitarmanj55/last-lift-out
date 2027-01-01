@@ -1,11 +1,12 @@
 // Everything permanent, kept on this phone. Two copies, so one damaged write never loses your gold cards.
-import { CARDS } from './data/cards.js';
-import { FOUND, UNLOCK_KILLS } from './data/guns.js';
+import { CARDS, FIRST_DECK } from './data/cards.js';
 
 const KEY = 'last-lift-out:save', OLD = `${KEY}-old`, DAY = 'last-lift-out:day', VERSION = 1;
 const CITIES = ['downtown'];
 const SETTINGS = { sound: true, shake: true, blood: true, shadows: true, swapSticks: false };
 const GOLD = new Map(CARDS.filter(c => c.type === 'gold').map(c => [c.id, c.max]));
+/** Cards to find, apart from gold: taking a gold card is what finds it. */
+const TO_FIND = CARDS.filter(c => c.type !== 'gold' && !FIRST_DECK.includes(c.id)).map(c => c.id);
 /** UPGRADES[n] turns a version n save into version n + 1. */
 const UPGRADES = {};
 
@@ -15,15 +16,14 @@ const whole = v => Math.floor(amount(v));
 const timeOrNull = v => (amount(v) || null);
 const freshCity = () => ({ best: 0, longest: 0, kills: 0, fastest: null, escapedDay: null, yesterday: null });
 
-const canStart = (data, gun) => gun === 'pistol' || (FOUND.includes(gun) && (data.gunKills[gun] ?? 0) >= UNLOCK_KILLS);
-
 /** Copies only known fields, repairing odd values. Returns null if it isn't a save at all. */
 function clean(raw) {
   if (!isObj(raw) || !isObj(raw.gold) || !Number.isInteger(raw.dayNo) || raw.dayNo < 1) return null;
-  const from = k => (isObj(raw[k]) ? raw[k] : {}), data = { version: VERSION, dayNo: raw.dayNo, gold: {}, gunKills: {}, city: {}, unlocked: [...CITIES], settings: {} };
+  const from = k => (isObj(raw[k]) ? raw[k] : {}), data = { version: VERSION, dayNo: raw.dayNo, gold: {}, cards: [], city: {}, unlocked: [...CITIES], settings: {} };
   for (const [id, max] of GOLD) { const l = Math.min(max, whole(raw.gold[id])); if (l) data.gold[id] = l; }
-  for (const g of FOUND) { const n = whole(from('gunKills')[g]); if (n) data.gunKills[g] = n; }
-  data.startGun = canStart(data, raw.startGun) ? raw.startGun : 'pistol';
+  const found = Array.isArray(raw.cards) ? raw.cards : [];
+  // Guns used to be unlocked by 150 kills: those count as found
+  data.cards = TO_FIND.filter(id => found.includes(id) || from('gunKills')[id] >= 150);
   for (const k of CITIES) {
     const c = isObj(from('city')[k]) ? from('city')[k] : {}, y = c.yesterday;
     data.city[k] = { best: whole(c.best), longest: amount(c.longest), kills: whole(c.kills), fastest: timeOrNull(c.fastest), escapedDay: timeOrNull(c.escapedDay), yesterday: isObj(y) && Number.isFinite(y.t) ? y : null };
@@ -87,15 +87,16 @@ export function openSave(storage) {
       if (!GOLD.has(id)) return;
       data.gold[id] = Math.min(GOLD.get(id), (data.gold[id] ?? 0) + 1); write();
     },
-    canStart: gun => canStart(data, gun),
-    setStartGun(gun) { if (canStart(data, gun)) { data.startGun = gun; write(); } },
+    /** From now on this card turns up every day. */
+    addCard(id) { if (TO_FIND.includes(id) && !data.cards.includes(id)) { data.cards.push(id); write(); } },
+    /** Every card that can turn up: the first ones, and all you have found. */
+    get deck() { return [...new Set([...FIRST_DECK, ...data.cards, ...Object.keys(data.gold)])]; },
     setSetting(k, v) { if (k in SETTINGS) { data.settings[k] = Boolean(v); write(); } },
-    endDay({ city = 'downtown', escaped = false, gunKills = {}, ...result }) {
+    endDay({ city = 'downtown', escaped = false, ...result }) {
       const c = data.city[city] ??= freshCity();
       c.best = Math.max(c.best, whole(result.score)); c.longest = Math.max(c.longest, amount(result.t)); c.kills = Math.max(c.kills, whole(result.kills));
       if (escaped) { c.fastest = Math.min(c.fastest ?? Infinity, result.t); c.escapedDay ??= data.dayNo; }
       c.yesterday = { ...result, escaped };
-      for (const g of FOUND) { const n = whole(gunKills[g]); if (n) data.gunKills[g] = (data.gunKills[g] ?? 0) + n; }
       data.dayNo++; write(); save.clearDay();
     },
     saveDay(day) { attempt(() => storage.setItem(DAY, JSON.stringify({ version: VERSION, day }))); },

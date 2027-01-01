@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie, ALIVE } from '../src/rules/horde.js';
 import { hurtZombie, assistAim } from '../src/rules/combat.js';
-import { giveGun } from '../src/rules/guns.js';
+import { takeGun } from '../src/rules/guns.js';
 import { GUNS } from '../src/data/guns.js';
 import { STREET } from './fixtures/street.js';
 
@@ -15,32 +15,32 @@ const setup = (zombies = [], city = open) => {
   const ids = zombies.map(([kind, dx, dz = 0]) => putZombie(d, kind, d.hero.x + dx, d.hero.z + dz));
   return { d, ids };
 };
-const fire = { mx: 0, mz: 0, aim: EAST, fire: true, sprint: false, swap: false };
+const fire = { mx: 0, mz: 0, aim: EAST, fire: true, sprint: false };
 const until = (d, inp, stop, limit = 10) => { let n = 0; while (!stop() && n++ < limit / STEP) stepDay(d, inp, STEP); return n * STEP; };
 const count = (d, type) => takeEvents(d).filter(e => e.type === type).length;
 
-test('a pistol kills a walker in exactly 2 hits', () => {
+test('a pistol kills a walker in exactly 3 hits', () => {
   const { d, ids: [w] } = setup([['walker', 6]]);
   until(d, fire, () => d.horde.state[w] !== ALIVE);
-  assert.equal(count(d, 'shot'), 2);
+  assert.equal(count(d, 'shot'), 3);
   assert.equal(d.kills, 1);
   assert.equal(d.alive, 0);
 });
 
 test('a pistol empties, reloads by itself and fires again', () => {
   const { d } = setup();
-  until(d, fire, () => d.guns[0].ammo === 0);
+  until(d, fire, () => d.gun.ammo === 0);
   assert.equal(count(d, 'shot'), GUNS.pistol.mag);
-  const wait = until(d, fire, () => d.guns[0].ammo > 0);
+  const wait = until(d, fire, () => d.gun.ammo > 0);
   assert.ok(Math.abs(wait - GUNS.pistol.reload) < 0.1, `${wait}`);
-  until(d, fire, () => d.guns[0].ammo < GUNS.pistol.mag);
-  assert.equal(d.guns[0].ammo, GUNS.pistol.mag - 1);
+  until(d, fire, () => d.gun.ammo < GUNS.pistol.mag);
+  assert.equal(d.gun.ammo, GUNS.pistol.mag - 1);
 });
 
 test('a top-up reload gives way the moment you fire', () => {
   const { d } = setup();
   for (let i = 0; i < 30; i++) stepDay(d, fire, STEP);
-  until(d, { ...fire, fire: false }, () => d.guns[0].reloading > 0);
+  until(d, { ...fire, fire: false }, () => d.gun.reloading > 0);
   takeEvents(d);
   for (let i = 0; i < 2; i++) stepDay(d, fire, STEP);
   assert.equal(count(d, 'shot'), 1);
@@ -50,19 +50,9 @@ test('reloading takes up less than a quarter of steady firing', () => {
   for (const g of Object.values(GUNS)) assert.ok(g.reload / (g.reload + g.mag * g.every) < 0.25, g.name);
 });
 
-test('swapping guns stops a reload without filling the gun', () => {
-  const { d } = setup();
-  giveGun(d, 'shotgun'); d.gunIx = 0;
-  until(d, fire, () => d.guns[0].ammo === 0);
-  stepDay(d, { ...fire, fire: false, swap: true }, STEP);
-  for (let i = 0; i < 180; i++) stepDay(d, { ...fire, fire: false, swap: false }, STEP);
-  assert.equal(d.gunIx, 1);
-  assert.equal(d.guns[0].ammo, 0);
-});
-
 test('one shotgun blast hits several zombies and throws them back', () => {
   const { d, ids } = setup([['walker', 3, -0.5], ['walker', 3, 0.5], ['walker', 3.4, 0]]);
-  giveGun(d, 'shotgun');
+  takeGun(d, 'shotgun'); d.hero.cool = 0;
   stepDay(d, fire, STEP);
   const h = d.horde;
   assert.ok(ids.filter(i => h.hp[i] < 70).length >= 2);

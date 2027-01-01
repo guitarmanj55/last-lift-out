@@ -8,22 +8,22 @@ import { rayStop, walkable } from '../src/rules/city.js';
 import { hurtZombie } from '../src/rules/combat.js';
 import { createDay, stepDay, STEP, takeEvents } from '../src/rules/day.js';
 import { ignite, shockFrom } from '../src/rules/effects.js';
-import { giveGun, gunStats } from '../src/rules/guns.js';
+import { takeGun, gunStats } from '../src/rules/guns.js';
 import { ALIVE, putZombie } from '../src/rules/horde.js';
 import { STREET } from './fixtures/street.js';
 
 const open = { ...STREET, circles: [], barrels: [], rects: [] }, EAST = Math.PI / 2;
-const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false }, fire = { ...still, aim: EAST, fire: true, assist: false };
+const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false }, fire = { ...still, aim: EAST, fire: true, assist: false };
 const grant = (d, ids) => { for (const id of ids) { d.choices = ['level']; d.phase = 'choice'; d.offer = [id]; assert.equal(pickCard(d, id), true); } };
 const day = (cards = [], over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: open, ...over }); d.target = 0; grant(d, cards); d.xp = -1e9; takeEvents(d); return d; };
 const run = (d, s, inp = still) => { for (let i = 0; i < Math.round(s / STEP); i++) stepDay(d, { ...inp }, STEP); return d; };
 const put = (d, kind, dx, dz = 0) => { const i = putZombie(d, kind, d.hero.x + dx, d.hero.z + dz); d.horde.speed[i] = 0; return i; };
-const shoot = d => { d.hero.cool = 0; for (const g of d.guns) { g.ammo = Math.max(g.ammo, 3); g.reloading = 0; } stepDay(d, { ...fire }, STEP); const e = takeEvents(d); return { e, shot: e.find(x => x.type === 'shot') }; };
+const shoot = d => { d.hero.cool = 0; d.gun.ammo = Math.max(d.gun.ammo, 3); d.gun.reloading = 0; stepDay(d, { ...fire }, STEP); const e = takeEvents(d); return { e, shot: e.find(x => x.type === 'shot') }; };
 const hp = (d, i) => d.horde.hp[i];
 const own = (gun, cards) => day(CARDS.filter(c => c.gun === gun).slice(0, cards).map(c => c.id), { gun });
 
 test('every card has an effect, and gun cards come in order', () => {
-  for (const c of CARDS) assert.ok(c.stats?.(1) || c.with || ['sparePart', 'autoShotgun', 'heavyGun'].includes(c.id), c.id);
+  for (const c of CARDS) assert.ok(c.stats?.(1) || c.with || (c.type === 'weapon' && GUNS[c.id]) || ['sparePart', 'autoShotgun', 'heavyGun'].includes(c.id), c.id);
   const d = day([], { gun: 'rifle' }), seen = () => { const s = new Set(); for (let i = 0; i < 1500; i++) for (const id of makeOffer(d)) s.add(id); return CARDS.filter(c => c.type === 'gun' && s.has(c.id)).map(c => c.id); };
   assert.deepEqual(seen(), ['softSteps']);
   d.today.softSteps = 1; assert.deepEqual(seen(), ['firstWord']);
@@ -46,7 +46,7 @@ const GUN_CARDS = {
   twinPistols: () => { const d = own('pistol', 3), { shot } = shoot(d); assert.equal(shot.rays.length, 2); },
   deepPockets: () => assert.equal(gunStats(own('smg', 1), 'smg').mag, 45),
   looseHips: () => {
-    const wide = n => { const d = own('smg', n); let most = 0; run(d, 0.5, { ...still, mz: 0.5 }); for (let i = 0; i < 60; i++) { d.hero.cool = 0; d.guns[0].ammo = 9; stepDay(d, { ...fire, mz: i % 2 ? 1 : -1 }, STEP); for (const e of takeEvents(d)) if (e.type === 'shot') most = Math.max(most, Math.abs(Math.atan2(e.rays[0].dx, e.rays[0].dz) - e.aim)); } return most; };
+    const wide = n => { const d = own('smg', n); let most = 0; run(d, 0.5, { ...still, mz: 0.5 }); for (let i = 0; i < 60; i++) { d.hero.cool = 0; d.gun.ammo = 9; stepDay(d, { ...fire, mz: i % 2 ? 1 : -1 }, STEP); for (const e of takeEvents(d)) if (e.type === 'shot') most = Math.max(most, Math.abs(Math.atan2(e.rays[0].dx, e.rays[0].dz) - e.aim)); } return most; };
     assert.ok(wide(2) < wide(1) * 0.7);
   },
   liveWire: () => { const d = own('smg', 3); d.horde.hp[put(d, 'giant', 4)] = 1e6; put(d, 'giant', 5, 2); let zaps = 0; for (let i = 0; i < 20; i++) zaps += shoot(d).e.filter(e => e.type === 'shock').length; assert.equal(zaps, 2); },
@@ -54,7 +54,7 @@ const GUN_CARDS = {
   hotShells: () => { const d = own('shotgun', 2), i = put(d, 'giant', 4); shoot(d); assert.ok(d.horde.burn[i] > 0); },
   bothBarrels: () => assert.equal(shoot(own('shotgun', 3)).shot.rays.length, 18),
   speedLoader: () => assert.ok(gunStats(own('revolver', 1), 'revolver').reload < GUNS.revolver.reload * 0.7),
-  oneBack: () => { const d = own('revolver', 2); put(d, 'walker', 4); d.guns[0].ammo = 4; stepDay(d, { ...fire }, STEP); assert.deepEqual([d.kills, d.guns[0].ammo], [1, 4]); },
+  oneBack: () => { const d = own('revolver', 2); put(d, 'walker', 4); d.gun.ammo = 4; stepDay(d, { ...fire }, STEP); assert.deepEqual([d.kills, d.gun.ammo], [1, 4]); },
   bigFinish: () => { const d = own('revolver', 3); d.stats.crit = 1; put(d, 'walker', 4); const near = put(d, 'giant', 4, 1.6); shoot(d); run(d, 0.3); assert.ok(hp(d, near) < 420); },
   softSteps: () => assert.ok(gunStats(own('rifle', 1), 'rifle').noise < GUNS.rifle.noise / 2),
   firstWord: () => { const d = own('rifle', 2), i = put(d, 'giant', 6); shoot(d); const first = 420 - hp(d, i); shoot(d); assert.ok(Math.abs(first - 400) < 1e-3 && Math.abs(420 - first - hp(d, i) - 160) < 21, `${first}`); },
@@ -63,7 +63,7 @@ const GUN_CARDS = {
 for (const c of CARDS.filter(x => x.type === 'gun')) test(`gun card ${c.name}: ${c.text(1)}`, GUN_CARDS[c.id]);
 
 test('gun cards change only the gun they belong to', () => {
-  const d = own('pistol', 3); giveGun(d, 'revolver');
+  const d = own('pistol', 3); takeGun(d, 'revolver');
   assert.deepEqual(gunStats(d, 'revolver'), gunStats(day(), 'revolver'));
   assert.equal(shoot(d).shot.rays.length, 1);
 });

@@ -121,18 +121,15 @@ export class Sound {
       else if (e.type === 'boom') { this.boom(); this.say('debris', 0.5, { at: e }); }
       else if (e.type === 'blast') { if (blasts++ < 2) this.burst(1000, 0.5, 0.5, 90); }
       else if (e.type === 'shock') { if (zaps++ < 2) this.burst(7000, 0.13, 0.22, 0, 'bandpass'); }
-      else if (e.type === 'crate') { this.say('rummage', 0.5); this.say('swap', 0.5, { rate: 0.8 }); this.notes([330, 415], 0.08, 0.12); }
-      else if (e.type === 'dropped') this.say('swap', 0.4, { rate: 0.65 });
       else if (e.type === 'kill') { if (kills++ < 3) this.say('splat', 0.5, { at: e, rate: e.kind === 'giant' ? 0.6 : rand(0.85, 1.2) }); }
       else if (e.type === 'hit') { if (hits++ < 2) this.say('thump', 0.3, { at: e, rate: rand(0.9, 1.2) }); }
       else if (e.type === 'bite') { this.bite(); this.say('groan', 0.4, { rate: rand(1.3, 1.6) }); }
       else if (e.type === 'dead') this.notes([196, 165, 131], 0.28, 0.2);
       else if (e.type === 'level') this.notes([330, 440], 0.07, 0.12);
       else if (e.type === 'oldBody') this.notes([294, 392, 494], 0.1, 0.16);
-      else if (e.type === 'card') this.notes([392], 0, 0.12);
+      else if (e.type === 'card') { this.notes([392], 0, 0.12); if (e.gun) this.say('swap', 0.5, { rate: 0.8 }); }
       else if (e.type === 'gold') this.notes([392, 494, 587, 784, 988], 0.09, 0.2);
       else if (e.type === 'reload') this.say('reload', 0.3);
-      else if (e.type === 'swap') this.say('swap', 0.4);
       else if (e.type === 'search') this.say('rummage', 0.5, { rate: rand(0.85, 1.15) });
       else if (e.type === 'part') { this.say('reload', 0.5, { rate: 0.75 }); this.notes([262, 330, 392], 0.09, 0.16); }
       else if (e.type === 'medkit' || e.type === 'heal') { this.say('swap', 0.3, { rate: 0.8 }); this.notes([440, 554], 0.07, 0.1); }

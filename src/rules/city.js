@@ -1,8 +1,24 @@
-// The city's solid things, its day's wrecks and crates, and the way round them.
+// The city's solid things, its day's wrecks, and the way round them.
+
+const SQUARE = 4, SPARE = 3; // metres; SPARE covers a body's width and being pushed aside
+const squares = new WeakMap();
+
+/** The solid things that could touch a body near here: { rects, circles }. Sorted into squares once per city, so a crowd doesn't check every wall in town. */
+export function nearby(city, x, z) {
+  let s = squares.get(city);
+  const { x0, x1, z0, z1 } = city.bounds;
+  if (!s) { const w = Math.ceil((x1 - x0) / SQUARE); s = { w, d: Math.ceil((z1 - z0) / SQUARE), lists: [] }; squares.set(city, s); }
+  const i = Math.min(s.w - 1, Math.max(0, Math.floor((x - x0) / SQUARE))), j = Math.min(s.d - 1, Math.max(0, Math.floor((z - z0) / SQUARE))), k = i + j * s.w;
+  return s.lists[k] ??= listFor(city, x0 + i * SQUARE, z0 + j * SQUARE);
+}
+function listFor(city, x, z) {
+  const touches = (ax, bx, az, bz) => bx > x - SPARE && ax < x + SQUARE + SPARE && bz > z - SPARE && az < z + SQUARE + SPARE;
+  return { rects: city.rects.filter(r => touches(r.x0, r.x1, r.z0, r.z1)), circles: city.circles.filter(c => touches(c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r)) };
+}
 
 /** Moves `p` ({x, z}) the shortest way out of anything solid. */
 export function pushOut(city, barrels, p, radius) {
-  for (const c of city.circles) outOfCircle(p, c, c.r + radius);
+  for (const c of nearby(city, p.x, p.z).circles) outOfCircle(p, c, c.r + radius);
   for (const b of barrels) if (!b.gone) outOfCircle(p, b, BARREL_R + radius);
   keepInside(city, p, radius);
 }
@@ -19,7 +35,7 @@ export function outOfCircle(p, c, r) {
 }
 
 export function keepInside(city, p, radius) {
-  for (const r of city.rects) {
+  for (const r of nearby(city, p.x, p.z).rects) {
     const l = p.x - (r.x0 - radius), rt = r.x1 + radius - p.x, t = p.z - (r.z0 - radius), b = r.z1 + radius - p.z;
     if (l <= 0 || rt <= 0 || t <= 0 || b <= 0) continue;
     const m = Math.min(l, rt, t, b);
@@ -62,13 +78,13 @@ export function walkable(city, x, z, radius) {
 
 const COLORS = [0x7b3b2a, 0x3f5a66, 0x8d8a80, 0x6e6a2e, 0x54303f, 0x2f4a3a], FAR = 65535, BODY = 0.5;
 
-/** The same streets with this day's wrecks, barricades, barrels and crates. Everything you need stays reachable. */
+/** The same streets with this day's wrecks, barricades and barrels. Everything you need stays reachable. */
 export function layOut(city, rng) {
   if (!city.daily) return city;
   for (let n = 0; n < 50; n++) {
     const laid = scatter(city, rng), field = pathField(makeGrid(laid), city.start.x, city.start.z);
     const canReach = at => [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(([x, z]) => walkable(laid, at.x + x, at.z + z, 0.4) && field.at(at.x + x, at.z + z) < FAR);
-    if (walkable(laid, city.start.x, city.start.z, 1.5) && [...city.hides, ...laid.crates, city.tower].every(canReach)) return laid;
+    if (walkable(laid, city.start.x, city.start.z, 1.5) && [...city.hides, city.tower].every(canReach)) return laid;
   }
   // Never expected: clear streets beat a day that can't be won
   return { ...scatter(city, rng), wrecks: [], barricades: [], rects: city.rects, circles: city.circles };
@@ -95,11 +111,9 @@ function scatter(city, rng) {
     const [w, d] = at.along === 'z' ? [2, 0.4] : [0.4, 2];
     barricades.push({ x: at.x, z: at.z, x0: at.x - w, x1: at.x + w, z0: at.z - d, z1: at.z + d, low: true });
   }
-  while (barrels.length < daily.barrels) barrels.push(spot(1, [...wrecks, ...barricades, ...barrels], 3.5) ?? { ...city.crateSpots[barrels.length % city.crateSpots.length] });
-  const spots = [...city.crateSpots], crates = [];
-  while (crates.length < daily.crates) crates.push(spots.splice(rng.int(spots.length), 1)[0]);
+  while (barrels.length < daily.barrels) barrels.push(spot(1, [...wrecks, ...barricades, ...barrels], 3.5) ?? { ...city.spareSpots[barrels.length % city.spareSpots.length] });
   return {
-    ...city, wrecks, barricades, barrels: barrels.map(({ x, z }) => ({ x, z })), crates,
+    ...city, wrecks, barricades, barrels: barrels.map(({ x, z }) => ({ x, z })),
     rects: [...city.rects, ...barricades],
     circles: [...city.circles, ...wrecks.flatMap(c => [-1.4, 0, 1.4].map(o => ({ x: c.x + Math.cos(c.turn) * o, z: c.z - Math.sin(c.turn) * o, r: 1.02 })))],
   };

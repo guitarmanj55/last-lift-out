@@ -8,7 +8,7 @@ export const scoreOf = day => Math.floor(day.t + 1e-6) + day.points + day.parts 
 
 export function dayResult(day) {
   const { hero, escaped } = day;
-  return { score: scoreOf(day), t: day.t, kills: day.kills, parts: day.parts, gunKills: { ...day.gunKills }, cards: { ...day.today }, fellAt: escaped ? null : day.roof ? TOWER : { x: hero.x, z: hero.z }, escaped };
+  return { score: scoreOf(day), t: day.t, kills: day.kills, parts: day.parts, fresh: [...day.fresh], cards: { ...day.today }, fellAt: escaped ? null : day.roof ? TOWER : { x: hero.x, z: hero.z }, escaped };
 }
 
 /** Which of the city's records this day beat: best, longest, kills, fastest. Ask before the day is saved. */

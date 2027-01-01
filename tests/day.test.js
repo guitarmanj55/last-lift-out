@@ -2,18 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createDay, stepDay, advance, takeEvents, seenHero, seenZombie, STEP } from '../src/rules/day.js';
-import { giveGun } from '../src/rules/guns.js';
 import { pickCard } from '../src/rules/cards.js';
 import { putZombie, spawnZombie, ALIVE } from '../src/rules/horde.js';
 import { STREET } from './fixtures/street.js';
 
-const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false };
+const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false };
 const input = over => ({ ...still, ...over });
 const newDay = (seed = 7, over = {}) => createDay({ seed, city: STREET, ...over });
 const quiet = d => { d.target = 0; return d; };
 const run = (d, inp, seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) stepDay(d, inp, STEP); return d; };
 function hash(d) {
-  const h = createHash('sha1').update(JSON.stringify([d.t, d.kills, d.hero, d.guns, d.rng.state]));
+  const h = createHash('sha1').update(JSON.stringify([d.t, d.kills, d.hero, d.gun, d.rng.state]));
   for (const k of ['x', 'z', 'hp', 'state']) h.update(Buffer.from(d.horde[k].buffer));
   return h.digest('hex');
 }
@@ -37,13 +36,10 @@ test('a long freeze adds at most 4 steps', () => {
   assert.ok(d.t <= 4 * STEP + 1e-9, `${d.t}`);
 });
 
-test('a tap on swap counts once, even on a frame with no step', () => {
-  const d = quiet(newDay()), inp = input({ swap: true });
-  giveGun(d, 'shotgun'); d.gunIx = 0;
-  advance(d, inp, STEP / 4);
-  assert.equal(d.gunIx, 0);
-  for (let i = 0; i < 12; i++) advance(d, inp, STEP / 2);
-  assert.equal(d.gunIx, 1);
+test('a tap on the medkit counts once, and waits for a frame with a step', () => {
+  const d = quiet(newDay()), inp = input({ heal: true });
+  advance(d, inp, STEP / 4); assert.equal(inp.heal, true);
+  advance(d, inp, STEP); assert.equal(inp.heal, false);
 });
 
 test('sprinting is faster and drains stamina', () => {
@@ -57,7 +53,7 @@ test('sprinting is faster and drains stamina', () => {
 test('firing always wins over sprinting: the gun fires, the aim holds and no stamina goes', () => {
   const d = quiet(newDay());
   run(d, input({ mx: 1, sprint: true, fire: true, aim: 0 }), 1);
-  assert.ok(takeEvents(d).filter(e => e.type === 'shot').length >= 5);
+  assert.ok(takeEvents(d).filter(e => e.type === 'shot').length >= 4);
   assert.ok(Math.abs(d.hero.aim) < 0.05);
   assert.equal(d.hero.stamina, 100);
 });

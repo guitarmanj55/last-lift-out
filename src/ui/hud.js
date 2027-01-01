@@ -1,8 +1,8 @@
 import { cardById } from '../data/cards.js';
 import { xpNeeded } from '../rules/cards.js';
 import { marker, PARTS, SEARCH_TIME } from '../rules/quest.js';
-import { GUNS, shortName } from '../data/guns.js';
-import { burstGun, inHand } from '../rules/guns.js';
+import { GUNS } from '../data/guns.js';
+import { inHand } from '../rules/guns.js';
 
 const $ = id => document.getElementById(id);
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -51,7 +51,7 @@ function drawQuest(day, view) {
 }
 
 export function drawHud(day, view) {
-  const { hero } = day, gun = inHand(day), other = burstGun(day) ? null : day.guns[1 - day.gunIx];
+  const { hero } = day, gun = inHand(day);
   $('hpBar').firstElementChild.style.transform = `scaleX(${hero.hp / hero.maxHp})`;
   $('staminaBar').firstElementChild.style.transform = `scaleX(${hero.stamina / hero.maxStamina})`;
   $('xpBar').firstElementChild.style.transform = `scaleX(${Math.min(1, Math.max(0, day.xp) / xpNeeded(day.level))})`;
@@ -59,6 +59,5 @@ export function drawHud(day, view) {
   put($('bursts'), Object.entries(day.bursts).map(([id, s]) => `${cardById(id).name}, ${Math.ceil(s)} s`).join(' and '));
   drawQuest(day, view);
   put($('gunName'), GUNS[gun.id].name);
-  put($('gunAmmo'), gun.ammo === Infinity ? '' : gun.reloading ? 'Reloading' : gun.spare === undefined ? `${gun.ammo}` : `${gun.ammo} of ${gun.ammo + gun.spare}`);
-  put($('gunOther'), other ? `Swap to ${shortName(other.id)}` : '');
+  put($('gunAmmo'), gun.ammo === Infinity ? '' : gun.reloading ? 'Reloading' : `${gun.ammo}`);
 }

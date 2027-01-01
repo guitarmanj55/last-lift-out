@@ -1,6 +1,6 @@
 // The horde as flat arrays: spawning, steering, crowding, bites and falling bodies.
 import { KINDS, ZOMBIES } from '../data/zombies.js';
-import { BARREL_R, clearWay, inView, keepInside, nextStep, outOfCircle, walkable } from './city.js';
+import { BARREL_R, clearWay, inView, keepInside, nearby, nextStep, outOfCircle, walkable } from './city.js';
 
 export const FREE = 0, ALIVE = 1, DEAD = 2;
 export const CAP = 460, HERO_R = 0.38;
@@ -97,7 +97,7 @@ export function stepHorde(day, dt, onBite) {
     if (state[i] !== ALIVE) continue;
     p.x = x[i]; p.z = z[i];
     const r = 0.3 * h.size[i];
-    for (const c of city.circles) slideOff(c, c.r + r, dt);
+    for (const c of nearby(city, p.x, p.z).circles) slideOff(c, c.r + r, dt);
     for (const b of day.barrels) if (!b.gone) slideOff(b, BARREL_R + r, dt);
     outOfCircle(p, hero, 0.5 + 0.3 * h.size[i]);
     keepInside(city, p, r);

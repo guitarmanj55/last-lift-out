@@ -14,7 +14,7 @@ async function shell(page, { check }) {
 
 const shot = (page, n) => page.screenshot({ path: fileURLToPath(new URL(`../../e2e-kit/out/last-lift-out/${n}.png`, import.meta.url)) });
 
-// Real touches: walk, sprint, aim and fire, swap, get interrupted, die and start the next day.
+// Real touches: walk, sprint, aim and fire, get interrupted, die and start the next day.
 async function play(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.setViewportSize({ width: 874, height: 340 });
@@ -39,7 +39,7 @@ async function play(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
-  const state = () => page.evaluate(() => { const { day: d, mode, controls } = window.debug; return { mode, t: d.t, x: d.hero.x, stamina: d.hero.stamina, kills: d.kills, gun: d.guns[d.gunIx].id, dayNo: d.dayNo, sticks: controls.sticks.map((s) => [s.id, s.x, s.y]) }; });
+  const state = () => page.evaluate(() => { const { day: d, mode, controls } = window.debug; return { mode, t: d.t, x: d.hero.x, stamina: d.hero.stamina, kills: d.kills, dayNo: d.dayNo, sticks: controls.sticks.map((s) => [s.id, s.x, s.y]) }; });
 
   await page.tap('#play');
   // No level-ups here: this part is about the controls
@@ -85,11 +85,6 @@ async function play(page, { check }) {
   drawn = await draws(1000);
   check('carrying on moves the picture again', drawn > 5, String(drawn));
 
-  await page.evaluate(() => { const { day } = window.debug; day.guns[1] = { id: 'shotgun', ammo: 6, spare: 24, reloading: 0 }; });
-  await page.waitForTimeout(150);
-  await page.tap('#gunBtn');
-  await page.waitForTimeout(200);
-  check('one tap swaps the gun', (await state()).gun === 'shotgun');
   await page.setViewportSize({ width: 402, height: 874 });
   await page.waitForTimeout(200);
   check('turning to portrait pauses', (await state()).mode === 'paused');
@@ -128,6 +123,7 @@ async function cards(page, { check }) {
   check('the clock stops while choosing', t === await page.evaluate(() => window.debug.day.t));
   const fits = await page.evaluate(() => [...document.querySelectorAll('.plate, .sheetTop button')].filter((e) => e.offsetParent).every((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth && e.scrollHeight <= e.clientHeight + 1 && b.height >= 44; }));
   check('every plate and button fits the screen', fits);
+  check('a card you have never had says New', (await page.locator('.tag').count()) === 1 && (await page.locator('[data-card=glassCannon] .tag').isVisible()));
   await page.tap('#redraw');
   check('a redraw is used up', (await page.textContent('#redraw')) === 'Redraw (2)');
   await page.waitForTimeout(450);
@@ -140,10 +136,28 @@ async function cards(page, { check }) {
   await page.waitForTimeout(200);
   await shot(page, 'gold');
   // Closed at once, in the middle of the celebration
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  await page.evaluate(() => window.debug.choice && document.getElementById('play').click());
+  await page.waitForTimeout(300);
+  // A new gun: taken, in your hands, and kept through a sudden close
+  await offer(['hairTrigger', 'shotgun', 'padding']);
+  await page.waitForTimeout(450);
+  await shot(page, 'choice-new-gun');
+  await page.tap('[data-card=shotgun]');
+  await page.waitForTimeout(200);
+  check('a gun card puts that gun in your hands', (await page.textContent('#gunName')) === 'Shotgun' && (await page.textContent('#gunAmmo')) === '6');
   await page.goto(BASE);
+  check('the first screen counts your deck', (await page.textContent('#cardsFound')) === '11 of 55 in your deck', await page.textContent('#cardsFound'));
   await page.tap('#collectionBtn');
   check('the gold card survives a sudden close', (await page.getAttribute('[data-gold=thickSkin] .foot', 'aria-label')) === `Level ${before + 1} of 5`);
   await shot(page, 'collection');
+  await page.tap('#shelfTurn');
+  check('the other shelf holds 43 cards, 7 found', (await page.locator('#shelf li').count()) === 43 && (await page.locator('[data-tile]').count()) === 7);
+  await page.tap('[data-tile=shotgun]');
+  check('tapping a found card reads it out', (await page.textContent('#found')) === 'Wide blast that throws bodies back');
+  check('every small plate fits', await page.evaluate(() => [...document.querySelectorAll('#shelf .tile')].every((e) => { const b = e.getBoundingClientRect(); return b.bottom <= innerHeight && b.right <= innerWidth && b.height >= 44 && e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1; })));
+  await shot(page, 'other-cards');
   await page.tap('#collectionBack');
   check('the day number is kept too', (await page.textContent('#play')) === `Carry on day ${day}`);
 }
@@ -250,22 +264,15 @@ async function getOut(page, { check }) {
   check('the next day starts back in the streets', await page.evaluate((n) => window.debug.day.dayNo === n + 1 && !window.debug.day.roof && window.debug.day.parts === 0, day));
 }
 
-// Open a crate, swap, run dry, see the card effects, and start with an unlocked gun
+// Guns in your hands, the card effects, a full deck, and the night's list of new cards
 async function guns(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.goto(`${BASE}?debug=1`);
   await page.waitForFunction(() => window.debug?.day);
   await page.evaluate(() => { const g = window.debug; g.begin(); g.day.target = 0; g.day.xp = -1e9; g.day.hero.hp = 1e6; });
-  const go = (dx) => page.evaluate((off) => { const { day, view } = window.debug, c = day.crates.find((o) => !o.open); Object.assign(day.hero, { x: c.x + off, px: c.x + off, z: c.z, pz: c.z, vx: 0, vz: 0 }); view.at.x = c.x; view.at.z = c.z; }, dx);
-  await go(-2.5); await page.waitForTimeout(500);
-  await shot(page, 'crate');
-  check('with one gun there is nothing to swap to', (await page.textContent('#gunOther')) === '');
-  await go(-1); await page.waitForTimeout(350);
-  const gun = await page.evaluate(() => window.debug.day.guns[1]?.id);
-  check('a crate puts its gun in your hands and says so', Boolean(gun) && / bullets$/.test(await page.textContent('#note')) && (await page.textContent('#gunOther')) === 'Swap to Pistol', `${gun} ${await page.textContent('#note')}`);
-  await shot(page, 'found-gun');
-  await page.tap('#gunBtn'); await page.waitForTimeout(150);
-  check('swapping back keeps the found gun', await page.evaluate(() => window.debug.day.gunIx === 0 && window.debug.day.guns.length === 2));
+  check('a new day starts with the pistol', (await page.textContent('#gunName')) === 'Pistol');
+  await shot(page, 'pistol');
+  await page.evaluate(() => { const { day } = window.debug; day.gun = { id: 'smg', ammo: 30, reloading: 0 }; });
   // A crowd, and every effect at once
   await page.evaluate(() => {
     const { day } = window.debug, { hero, horde: h } = day;
@@ -283,33 +290,29 @@ async function guns(page, { check }) {
   await page.waitForTimeout(600);
   await shot(page, 'effects-later');
   check('fire, oil and chains kill the crowd', await page.evaluate(() => window.debug.day.kills > 5), String(await page.evaluate(() => window.debug.day.kills)));
-  // Run the found gun dry
-  await page.evaluate(() => { const { day } = window.debug; day.gunIx = 1; day.guns[1].ammo = 1; day.guns[1].spare = 0; day.guns[1].reloading = 0; });
-  await page.waitForFunction(() => window.debug.day.guns.length === 1, null, { timeout: 5000 });
-  await page.waitForTimeout(150);
-  check('an empty found gun is dropped and the pistol is back', (await page.textContent('#gunName')) === 'Pistol' && / empty$/.test(await page.textContent('#note')));
+  await page.evaluate(() => { const { day } = window.debug; day.gun = { id: 'rifle', ammo: 1, reloading: 0 }; });
+  await page.waitForFunction(() => window.debug.day.gun.reloading > 0, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.debug.day.gun.ammo === 5, null, { timeout: 5000 });
+  check('an empty gun reloads and is never lost', (await page.textContent('#gunName')) === 'Hunting Rifle');
   await page.evaluate(() => { const { day } = window.debug; day.bursts.heavyGun = 30; });
   await page.waitForTimeout(500);
   await shot(page, 'burst-gun');
   check('a burst gun shows its name and no bullet count', (await page.textContent('#gunName')) === 'Heavy Machine Gun' && (await page.textContent('#gunAmmo')) === '');
   await touch('touchEnd', []);
-  await page.evaluate(() => { const { day } = window.debug; day.gunKills = { revolver: 150, smg: 92 }; day.hero.hp = 1; day.stats.leech = 0; day.target = 200; });
+  await page.evaluate(() => { const { day } = window.debug; day.fresh = ['rifle', 'thickSkin', 'chainReaction', 'heavyGun', 'straightThrough']; day.gained = ['thickSkin', 'goodBoots', 'ironLungs']; day.gold = {}; for (const id of day.gained) window.debug.save.addGold(id); day.hero.hp = 1; day.stats.leech = 0; day.target = 200; });
   await page.locator('#dead').waitFor({ timeout: 30000 });
-  check('the night says a gun is unlocked', (await page.textContent('#nightGold')).includes('You can now start with the Revolver'));
-  await shot(page, 'night-gun');
+  check('the night lists the new cards, and they fit', (await page.textContent('#nightGold')).includes('New in your deck: Hunting Rifle, Chain Reaction, Heavy Machine Gun, Straight Through') && await page.evaluate(() => { const e = document.getElementById('nightGold'); return e.scrollHeight <= e.clientHeight + 1; }));
+  await shot(page, 'night-new');
   await page.waitForTimeout(450);
+  // A full deck still fits on the shelf
+  await page.evaluate(async () => { const { CARDS } = await import('./src/data/cards.js'); for (const c of CARDS) { window.debug.save.addCard(c.id); window.debug.save.addGold(c.id); } });
   await page.tap('#homeBtn');
-  const inside = await page.evaluate(() => [...document.querySelectorAll('#guns button, #play')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.height >= 44 && e.scrollWidth <= e.clientWidth; }));
-  check('five guns to pick from, all on screen', inside && (await page.locator('#guns button').count()) === 5);
-  await page.tap('[data-gun=rifle]');
-  check('a locked gun says how to unlock it', (await page.textContent('#menuText')).includes('150 kills with a Hunting rifle'));
   await page.evaluate(() => { window.debug.debug.show(false); });
-  await shot(page, 'morning-locked');
-  await page.tap('[data-gun=revolver]');
-  await page.evaluate(() => { window.debug.debug.show(false); });
-  await shot(page, 'morning-guns');
-  await page.tap('#play'); await page.waitForTimeout(300);
-  check('the day starts with the gun you chose', (await page.textContent('#gunName')) === 'Revolver');
+  await shot(page, 'morning-full');
+  check('a full deck is counted', (await page.textContent('#cardsFound')) === '55 of 55 in your deck');
+  await page.tap('#collectionBtn'); await page.tap('#shelfTurn');
+  check('all 43 plates fit their names', await page.evaluate(() => { const all = [...document.querySelectorAll('#shelf .tile')]; return all.length === 43 && all.every((e) => { const b = e.getBoundingClientRect(); return b.bottom <= innerHeight && b.right <= innerWidth && b.height >= 44 && e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1; }); }));
+  await shot(page, 'other-cards-full');
 }
 
 const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
@@ -322,6 +325,7 @@ await runPhoneCheck({
   screens: [
     { name: 'playing', open: start },
     { name: 'collection', open: async (page) => { await page.click('#collectionBtn'); }, overlay: '#collection' },
+    { name: 'other cards', open: async (page) => { await page.click('#collectionBtn'); await page.click('#shelfTurn'); }, overlay: '#collection' },
     { name: 'pause', open: async (page) => { await start(page); await page.click('#pauseBtn'); }, overlay: '#paused' },
     { name: 'died', path: '/?debug=1', overlay: '#dead', open: async (page) => {
       await start(page);

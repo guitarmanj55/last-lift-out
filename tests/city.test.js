@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { nearby } from '../src/rules/city.js';
 import { test } from 'node:test';
 import { DOWNTOWN } from '../src/data/downtown.js';
 import { inView, layOut, makeGrid, pathField, walkable } from '../src/rules/city.js';
@@ -6,7 +7,7 @@ import { createDay, stepDay, STEP } from '../src/rules/day.js';
 import { ALIVE, putZombie } from '../src/rules/horde.js';
 import { makeRng } from '../src/rules/rng.js';
 
-const idle = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false };
+const idle = { mx: 0, mz: 0, aim: null, fire: false, sprint: false };
 const laid = seed => layOut(DOWNTOWN, makeRng(seed));
 /** Steps from the nearest cell a person can stand in, within `reach` metres of a spot. */
 function reach(city, field, at, near = 1.6) {
@@ -15,10 +16,10 @@ function reach(city, field, at, near = 1.6) {
   return best;
 }
 
-test('every hiding place, crate and the tower can be reached from the start, for 200 seeds', () => {
+test('every hiding place and the tower can be reached from the start, for 200 seeds', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const city = laid(seed), field = pathField(makeGrid(city), city.start.x, city.start.z);
-    for (const [name, at] of [...city.hides.map((h, i) => [`hide ${i}`, h]), ...city.crates.map((c, i) => [`crate ${i}`, c]), ['tower', city.tower]]) assert.ok(reach(city, field, at) < 1000, `seed ${seed}: ${name}`);
+    for (const [name, at] of [...city.hides.map((h, i) => [`hide ${i}`, h]), ['tower', city.tower]]) assert.ok(reach(city, field, at) < 1000, `seed ${seed}: ${name}`);
   }
 });
 
@@ -30,11 +31,10 @@ test('the start is clear and the tower is on the far side', () => {
   assert.equal(DOWNTOWN.hides.length, 10);
 });
 
-test('streets are the same for every seed; wrecks, crates and barrels differ', () => {
+test('streets are the same for every seed; wrecks and barrels differ', () => {
   const a = laid(1), b = laid(2);
   assert.deepEqual([a.start, a.tower, a.hides, a.buildings], [b.start, b.tower, b.hides, b.buildings]);
-  for (const k of ['wrecks', 'crates', 'barrels']) { assert.notDeepEqual(a[k], b[k], k); assert.deepEqual(a[k], laid(1)[k], `${k}: same seed, same place`); }
-  assert.equal(a.crates.length, 6);
+  for (const k of ['wrecks', 'barrels']) { assert.notDeepEqual(a[k], b[k], k); assert.deepEqual(a[k], laid(1)[k], `${k}: same seed, same place`); }
 });
 
 test('a person can walk every street and alley', () => {
@@ -100,4 +100,16 @@ test('one path field takes under 4 ms on average', () => {
   for (let n = 0; n < 100; n++) pathField(g, rng.range(-70, 70), rng.pick([-46, -9, 28]));
   const ms = (performance.now() - t) / 100;
   assert.ok(ms < 4, `${ms.toFixed(2)} ms`);
+});
+
+test('the short list of things near a body never misses one it could touch', () => {
+  const city = layOut(DOWNTOWN, makeRng(5)), rng = makeRng(6), { x0, x1, z0, z1 } = city.bounds;
+  let most = 0;
+  for (let n = 0; n < 3000; n++) {
+    const x = rng.range(x0, x1), z = rng.range(z0, z1), near = nearby(city, x, z);
+    for (const c of city.circles) if (Math.hypot(c.x - x, c.z - z) < c.r + 1) assert.ok(near.circles.includes(c));
+    for (const r of city.rects) if (x > r.x0 - 1 && x < r.x1 + 1 && z > r.z0 - 1 && z < r.z1 + 1) assert.ok(near.rects.includes(r));
+    most = Math.max(most, near.circles.length + near.rects.length);
+  }
+  assert.ok(most < (city.circles.length + city.rects.length) / 3, `${most} of ${city.circles.length + city.rects.length}`);
 });

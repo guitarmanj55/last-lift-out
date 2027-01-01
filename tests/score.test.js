@@ -5,14 +5,14 @@ import { STREET } from './fixtures/street.js';
 import { pickCard, redraw, refreshStats } from '../src/rules/cards.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
-import { giveGun } from '../src/rules/guns.js';
+import { takeGun } from '../src/rules/guns.js';
 import { ALIVE, putZombie } from '../src/rules/horde.js';
 import { restoreDay, snapshotDay } from '../src/rules/resume.js';
 import { dayResult, newRecords, scoreOf } from '../src/rules/score.js';
 import { KINDS } from '../src/data/zombies.js';
 
 const open = { ...STREET, circles: [], barrels: [] };
-const still = { mx: 0, mz: 0, aim: Math.PI / 2, fire: false, sprint: false, swap: false };
+const still = { mx: 0, mz: 0, aim: Math.PI / 2, fire: false, sprint: false };
 const YESTERDAY = { score: 1000, t: 12, kills: 30, cards: { hotLoads: 2 }, fellAt: { x: 30, z: 2 }, escaped: false };
 const newDay = (over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: open, ...over }); d.target = 0; return d; };
 const run = (d, seconds) => { for (let i = 0; i < Math.round(seconds / STEP); i++) stepDay(d, still, STEP); return d; };
@@ -114,11 +114,11 @@ test('a restored choice shows the same 3 cards and the same redraws', () => {
 test('a restored day keeps time, score, cards, health, ammo, parts and position', () => {
   const d = newDay({ city: STREET, yesterday: YESTERDAY, gold: { thickSkin: 2 } });
   d.xp = -1e9; kill(d, 'giant'); run(d, 7);
-  Object.assign(d, { parts: 2, gained: ['thickSkin'], gunIx: 1, level: 4, xp: 9, today: { padding: 1 }, bursts: { redMist: 11 } }); refreshStats(d);
-  Object.assign(d.hero, { x: 21, z: 2, hp: 37, stamina: 44, aim: 1.2 }); giveGun(d, 'shotgun'); d.guns[1].ammo = 3;
+  Object.assign(d, { parts: 2, gained: ['thickSkin'], fresh: ['ricochet'], level: 4, xp: 9, today: { padding: 1 }, bursts: { redMist: 11 } }); refreshStats(d);
+  Object.assign(d.hero, { x: 21, z: 2, hp: 37, stamina: 44, aim: 1.2 }); takeGun(d, 'shotgun'); d.gun.ammo = 3;
   d.barrels[2].gone = true; d.barrels[2].back = 6;
   const back = restoreDay(JSON.parse(JSON.stringify(snapshotDay(d))), { ...given(d), city: STREET });
-  for (const k of ['t', 'dayNo', 'kills', 'points', 'parts', 'gained', 'gunIx', 'level', 'xp', 'today', 'bursts', 'guns', 'stats']) assert.deepEqual(back[k], d[k], k);
+  for (const k of ['t', 'dayNo', 'kills', 'points', 'parts', 'gained', 'fresh', 'level', 'xp', 'today', 'bursts', 'gun', 'stats']) assert.deepEqual(back[k], d[k], k);
   for (const k of ['x', 'z', 'hp', 'stamina', 'aim']) assert.equal(back.hero[k], d.hero[k], k);
   assert.equal(back.hero.maxHp, 132);
   assert.deepEqual([back.barrels[2].gone, back.barrels[2].back], [true, 6]);
@@ -147,7 +147,7 @@ test('a day kept by the version before is still carried on', () => {
 
 test('a damaged day in progress is refused instead of crashing', () => {
   const good = snapshotDay(newDay()), extra = { city: open };
-  for (const bad of [null, {}, { ...good, hero: null }, { ...good, t: 'x' }, { ...good, guns: [] }, { ...good, phase: 'choice', offer: ['madeUp'] }, { ...good, hero: { ...good.hero, hp: 0 } }]) assert.equal(restoreDay(bad, extra), null);
+  for (const bad of [null, {}, { ...good, hero: null }, { ...good, t: 'x' }, { ...good, gun: { id: 'cannon', ammo: 1, reloading: 0 } }, { ...good, phase: 'choice', offer: ['madeUp'] }, { ...good, hero: { ...good.hero, hp: 0 } }]) assert.equal(restoreDay(bad, extra), null);
   assert.ok(restoreDay(good, extra));
   assert.ok(cardById('hotLoads'));
 });

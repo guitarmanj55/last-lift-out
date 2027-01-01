@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FIRST_DECK } from '../src/data/cards.js';
 import { openSave } from '../src/save.js';
 
 const MAIN = 'last-lift-out:save', OLD = 'last-lift-out:save-old';
@@ -88,10 +89,10 @@ test('a save from a newer version is left untouched, status blocked', () => {
 });
 
 test('odd values in a readable save are repaired, not trusted', () => {
-  const s = store({ [MAIN]: JSON.stringify({ version: 1, dayNo: 3, gold: { thickSkin: 999, goodBoots: -1, hotLoads: 2, quickStudy: 'x', __proto__x: 1 }, gunKills: { shotgun: 12.7, cannon: 5 }, settings: { sound: false, shake: 'yes' }, city: 7, unlocked: 'all' }) });
+  const s = store({ [MAIN]: JSON.stringify({ version: 1, dayNo: 3, gold: { thickSkin: 999, goodBoots: -1, hotLoads: 2, quickStudy: 'x', __proto__x: 1 }, cards: ['ricochet', 'cannon', 'thickSkin', 'hotLoads', 'ricochet', 7], startGun: 'rifle', gunKills: { shotgun: 149, rifle: 150 }, settings: { sound: false, shake: 'yes' }, city: 7, unlocked: 'all' }) });
   const { data, status } = openSave(s);
   assert.equal(status, 'ok');
-  assert.deepEqual([data.gold, data.gunKills, data.settings.sound, data.settings.shake, data.unlocked], [{ thickSkin: 5 }, { shotgun: 12 }, false, true, ['downtown']]);
+  assert.deepEqual([data.gold, data.cards, data.settings.sound, data.settings.shake, data.unlocked], [{ thickSkin: 5 }, ['ricochet', 'rifle'], false, true, ['downtown']]);
 });
 
 test('backup code round-trips; a wrong or cut-off code changes nothing', () => {
@@ -124,9 +125,18 @@ test('records keep the best of each day, and yesterday is the latest', () => {
   assert.deepEqual([c.best, c.longest, c.kills, c.fastest, c.escapedDay, c.yesterday.t], [200, 400, 50, 300, 2, 300]);
 });
 
-test('gun kills and settings are kept', () => {
+test('a found card is kept at once, only once, and joins the deck', () => {
   const s = store(), save = openSave(s);
-  save.endDay({ t: 1, kills: 3, gunKills: { shotgun: 3, cannon: 9 } }); save.endDay({ t: 1, kills: 4, gunKills: { shotgun: 4 } }); save.setSetting('shake', false); save.setSetting('cheat', true);
+  assert.deepEqual(save.deck, FIRST_DECK);
+  for (const id of ['shotgun', 'shotgun', 'nonsense', 'hotLoads', 'luckyBreak']) save.addCard(id);
+  save.addGold('luckyBreak');
+  const again = openSave(s);
+  assert.deepEqual([again.data.cards, again.deck.slice(FIRST_DECK.length)], [['shotgun'], ['shotgun', 'luckyBreak']]);
+});
+
+test('settings are kept', () => {
+  const s = store(), save = openSave(s);
+  save.setSetting('shake', false); save.setSetting('cheat', true);
   const { data } = openSave(s);
-  assert.deepEqual([data.gunKills.shotgun, data.settings.shake, 'cheat' in data.settings], [7, false, false]);
+  assert.deepEqual([data.settings.shake, 'cheat' in data.settings], [false, false]);
 });

@@ -9,10 +9,9 @@ import { dayResult, newRecords, scoreOf } from './rules/score.js';
 import { openSave } from './save.js';
 import { frameSeconds } from './timing.js';
 import { Choice } from './ui/choice.js';
-import { drawCollection } from './ui/collection.js';
+import { drawCollection, readTile, turnShelf } from './ui/collection.js';
 import { cardById } from './data/cards.js';
-import { GUNS, UNLOCK_KILLS } from './data/guns.js';
-import { drawMorning, lockedNote } from './ui/morning.js';
+import { drawMorning } from './ui/morning.js';
 import { drawNight } from './ui/night.js';
 import { drawHud, showNote } from './ui/hud.js';
 import { Controls } from './ui/input.js';
@@ -25,7 +24,7 @@ try { storage = localStorage; } catch { /* blocked: the game still plays, and sa
 const save = openSave(storage);
 
 /** What a day needs from the save. */
-const given = () => { const { yesterday } = save.data.city.downtown; return { city: DOWNTOWN, gold: save.data.gold, gun: save.data.startGun, yesterday }; };
+const given = () => { const { yesterday } = save.data.city.downtown; return { city: DOWNTOWN, gold: save.data.gold, deck: save.deck, yesterday }; };
 
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),
@@ -65,6 +64,7 @@ const game = {
 const choice = new Choice({
   firstGold: () => Object.keys(save.data.gold).length === 0,
   keepGold(id) { save.addGold(id); navigator.storage?.persist?.().catch(() => {}); },
+  keepCard(id) { save.addCard(id); navigator.storage?.persist?.().catch(() => {}); },
   changed() { game.keepDay(); },
   done(wasGold) { sound.start(); if (game.day.phase === 'escaped') { endDay(); return; } game.keepDay(); game.setMode('play'); if (wasGold) game.slow = 0.6; },
 });
@@ -75,12 +75,9 @@ function react(events) {
   for (const e of events) {
     if (e.type === 'bite') $('hurt').style.opacity = 0.9;
     if (e.type === 'kill') kills++;
-    if (e.type === 'kill' && e.gun && (save.data.gunKills[e.gun] ?? 0) + e.count === UNLOCK_KILLS) showNote(`${GUNS[e.gun].name} unlocked as a starting gun`);
     if (e.type === 'boom') game.slow = 0.07;
     if (e.type === 'oldBody') showNote(e.id ? `Your old body gave back ${cardById(e.id).name}` : 'Your old body healed you');
     if (e.type === 'part') showNote(e.parts < 4 ? `Lift part ${e.parts} of 4` : e.parts === 4 ? 'All 4 parts. Take the tower lift when you feel strong enough' : 'A spare part');
-    if (e.type === 'crate') showNote(e.more ? `${GUNS[e.gun].name}: ${GUNS[e.gun].found} more bullets` : `${GUNS[e.gun].name}, ${GUNS[e.gun].found} bullets`);
-    if (e.type === 'dropped') showNote(`${GUNS[e.gun].name} empty`);
     if (e.type === 'found') showNote(!e.kind ? 'Nothing here' : e.kind === 'medkit' ? 'No part here, but a medkit' : 'No part here, but something to heal you');
     if (e.type === 'giant') showNote('A giant is coming, and it has a lift part');
     if (e.type === 'stand') showNote('Last Stand');
@@ -100,7 +97,7 @@ function endDay(bombed = false) {
   game.live = false;
   const { dayNo, gained } = game.day, result = dayResult(game.day), beaten = newRecords(save.data.city.downtown, result);
   save.endDay(result);
-  drawNight({ bombed, gunKills: save.data.gunKills, dayNo, result, gained, beaten, gold: save.data.gold, city: save.data.city.downtown });
+  drawNight({ bombed, dayNo, result, gained, beaten, gold: save.data.gold, city: save.data.city.downtown });
   const show = () => { game.setMode('dead'); nightAt = performance.now(); };
   if (result.escaped) { show(); return; }
   game.mode = 'falling'; game.controls.release();
@@ -124,7 +121,7 @@ function loop(now) {
     // The speed test never stops for cards
     while (game.debug?.test && day.phase === 'choice') skipCard(day);
     // Keep the tap if this frame was too short for a step
-    game.controls.swap = input.swap; game.controls.heal = input.heal;
+    game.controls.heal = input.heal;
     drawHud(day, game.view);
   }
   const events = takeEvents(day);
@@ -144,16 +141,11 @@ $('play').onclick = () => { sound.start(); if (game.live) game.setMode('play'); 
 $('again').onclick = () => { if (nightReady()) { sound.start(); game.begin(); } };
 $('homeBtn').onclick = () => { if (nightReady()) game.home(); };
 $('carryOn').onclick = () => { sound.start(); game.setMode('play'); };
-$('collectionBtn').onclick = () => { drawCollection(save.data.gold); game.setMode('collection'); };
-$('guns').onclick = e => {
-  const id = e.target.closest('[data-gun]')?.dataset.gun;
-  if (!id) return;
-  if (!save.canStart(id)) { $('menuText').textContent = lockedNote(id); return; }
-  save.setStartGun(id); game.home();
-};
+$('collectionBtn').onclick = () => { drawCollection(save.data.gold, save.deck); game.setMode('collection'); };
+$('shelfTurn').onclick = turnShelf;
+$('shelf').onclick = e => { const id = e.target.closest('[data-tile]')?.dataset.tile; if (id) readTile(id); };
 $('collectionBack').onclick = () => game.setMode('menu');
 $('pauseBtn').onclick = () => game.pause();
-$('gunBtn').onclick = () => { game.controls.swap = true; };
 $('healBtn').onclick = () => { game.controls.heal = true; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); else game.view.stale = true; });
 window.addEventListener('blur', () => game.pause());

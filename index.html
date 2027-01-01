@@ -38,16 +38,16 @@
   <div id="searching" hidden><span>Searching</span><div class="bar thin"><i></i></div></div>
   <button type="button" id="healBtn" hidden></button>
   <button type="button" id="pauseBtn">Pause</button>
-  <button type="button" id="gunBtn" aria-label="Swap gun"><b id="gunName"></b><span id="gunAmmo"></span><small id="gunOther"></small></button>
+  <div id="gunBox"><b id="gunName"></b><span id="gunAmmo"></span></div>
 </div>
 
 <div class="sheet" id="menu">
   <div class="panel">
     <div class="plate lead"><p>Last Lift Out</p><h1 id="menuDay">Day 1</h1><p class="foot" id="menuText"></p><p id="saveNote"></p></div>
-    <button type="button" class="plate dark" id="collectionBtn"><span class="head">Gold cards</span><span id="goldFound"></span><span class="foot">See them all</span></button>
+    <button type="button" class="plate dark" id="collectionBtn"><span class="head">Cards</span><span id="cardsFound"></span><span id="goldFound"></span><span class="foot">See them all</span></button>
     <div class="plate dark" id="menuRecords"></div>
   </div>
-  <div class="bottom"><div id="guns" role="group" aria-label="Starting gun"></div><button type="button" class="speed">Speed test</button><button type="button" class="go" id="play">Start day 1</button></div>
+  <div class="bottom"><p></p><button type="button" class="speed">Speed test</button><button type="button" class="go" id="play">Start day 1</button></div>
 </div>
 <div class="over" id="paused" hidden><h1>Paused</h1><div class="row"><button type="button" class="go" id="carryOn">Carry on</button><button type="button" class="speed">Speed test</button></div></div>
 <div class="sheet" id="dead" hidden>
@@ -63,7 +63,7 @@
   <div id="plates"></div>
 </div>
 <div class="sheet" id="collection" hidden>
-  <div class="sheetTop"><h1>Gold cards</h1><p id="found"></p><button type="button" id="collectionBack">Back</button></div>
+  <div class="sheetTop"><h1 id="shelfTitle">Gold cards</h1><p id="found"></p><button type="button" id="shelfTurn"></button><button type="button" id="collectionBack">Back</button></div>
   <ul id="shelf"></ul>
 </div>
 <div id="debug" hidden></div>

@@ -1,5 +1,5 @@
 // Only loaded with ?debug=1: speed test, long-play graph and test hooks. Never touches a normal game.
-import { giveGun } from './rules/guns.js';
+import { takeGun } from './rules/guns.js';
 import { ALIVE } from './rules/horde.js';
 import { QUALITY } from './render/quality.js';
 
@@ -17,7 +17,7 @@ export class Debug {
   }
   get day() { return this.game.day; }
 
-  start() { this.game.startSound(); this.results = []; this.game.keepDay(); this.game.newDay(); giveGun(this.day, 'shotgun'); this.day.guns[1].spare = 1e6; this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
+  start() { this.game.startSound(); this.results = []; this.game.keepDay(); this.game.newDay(); takeGun(this.day, 'shotgun'); this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
 
   /** Walks a loop and shoots the nearest zombie, so every test is comparable. */
   autoplay() {
@@ -25,7 +25,7 @@ export class Debug {
     let best = 1e9, aim = hero.aim;
     for (let i = 0; i < h.cap; i++) if (h.state[i] === ALIVE) { const d = Math.hypot(h.x[i] - hero.x, h.z[i] - hero.z); if (d < best) { best = d; aim = Math.atan2(h.x[i] - hero.x, h.z[i] - hero.z); } }
     const { start } = this.day.city, tx = start.x + 8 + Math.sin(t * 0.5) * 12 - hero.x, tz = start.z + Math.cos(t * 0.8) * 1.6 - hero.z, l = Math.max(1, Math.hypot(tx, tz));
-    return { mx: tx / l, mz: tz / l, aim, fire: best < 14, sprint: false, swap: Math.floor(t / 3) !== Math.floor((t - 1 / 60) / 3) };
+    return { mx: tx / l, mz: tz / l, aim, fire: best < 14, sprint: false };
   }
 
   frame(ms) {

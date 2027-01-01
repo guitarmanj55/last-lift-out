@@ -6,7 +6,7 @@ import { frameSeconds } from '../src/timing.js';
 const none = { x: 0, y: 0 };
 
 test('a resting thumb does nothing', () => {
-  assert.deepEqual(stickToInput({ x: 0.1, y: 0.1 }, { x: 0.1, y: 0 }), { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false });
+  assert.deepEqual(stickToInput({ x: 0.1, y: 0.1 }, { x: 0.1, y: 0 }), { mx: 0, mz: 0, aim: null, fire: false, sprint: false });
 });
 
 test('pushing the left stick past its ring sprints', () => {

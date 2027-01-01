@@ -2,6 +2,7 @@
 // Every card. `max`: most levels (gold) or copies (the rest). `stats(level)`: what it adds; plain numbers sum, and names ending in X multiply.
 const card = type => (id, name, max, text, stats, more) => ({ id, name, type, max, text: typeof text === 'function' ? text : () => text, stats, ...more });
 const gold = card('gold'), normal = card('normal'), burst = card('burst'), cursed = card('cursed');
+const weapon = card('weapon');
 const gun = (gunId, ...cards) => cards.map(([id, name, text, change], i) => card('gun')(id, name, 1, text, undefined, { gun: gunId, step: i + 1, with: change }));
 const rare = { rare: true }, ALWAYS = Infinity;
 
@@ -38,6 +39,12 @@ export const CARDS = [
   normal('conductor', 'Conductor', 1, 'Shocks spread twice as far on puddles', l => ({ conduct: l }), { ...rare, needs: ['shockRounds', 'liveWire'] }),
   normal('sparePart', 'Spare Part', 1, 'Gives you 1 lift part', undefined, rare),
 
+  // A gun for the rest of the day. The id is the gun's id in guns.js
+  weapon('smg', 'Micro SMG', 1, 'Fast spray that staggers zombies'),
+  weapon('shotgun', 'Shotgun', 1, 'Wide blast that throws bodies back'),
+  weapon('revolver', 'Revolver', 1, 'Slow, huge hits that pass through 2'),
+  weapon('rifle', 'Hunting Rifle', 1, 'Long range, passes through 4, very loud'),
+
   burst('autoShotgun', 'Auto Shotgun', ALWAYS, 'Rapid shotgun with endless ammo'),
   burst('heavyGun', 'Heavy Machine Gun', ALWAYS, 'Heavy bullets with endless ammo'),
   burst('redMist', 'Red Mist', ALWAYS, 'Fire twice as fast', () => ({ rateX: 2 })),
@@ -52,6 +59,9 @@ export const CARDS = [
   ...gun('revolver', ['speedLoader', 'Speed Loader', 'Reloads in half the time', { reloadX: 0.5 }], ['oneBack', 'One Back', 'Kills refill a bullet', { refill: 1 }], ['bigFinish', 'Big Finish', '+15% critical hits, and they explode', { crit: 0.15, finish: 1 }]),
   ...gun('rifle', ['softSteps', 'Hushed', 'Shots carry less than half as far', { noiseX: 0.4 }], ['firstWord', 'First Word', 'The first hit on a zombie is always critical', { opener: 1 }], ['straightThrough', 'Straight Through', 'Bullets pass through everything', { pierce: 99 }]),
 ];
+
+/** What a new player's level-ups are drawn from. Everything else is found along the way, and then stays. */
+export const FIRST_DECK = ['thickSkin', 'ironLungs', 'goodBoots', 'steadyHands', 'hotLoads', 'hairTrigger', 'padding', 'quickStep', 'slowDrip', 'nightSchool'];
 
 const byId = new Map(CARDS.map(c => [c.id, c]));
 export const cardById = id => byId.get(id);

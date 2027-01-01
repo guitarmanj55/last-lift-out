@@ -1,9 +1,11 @@
 // Levelling up, what is offered, and what cards add up to.
 import { CARDS, cardById } from '../data/cards.js';
 import { BURST_GUNS } from '../data/guns.js';
-import { tuneGuns } from './guns.js';
+import { takeGun, tuneGuns } from './guns.js';
 
 const GOLD = 0.12, CURSED = 0.05, BURST = 0.1, RARE = 0.06, DRY_LIMIT = 3, REDRAWS = 3, BURST_SECONDS = 30;
+// How often a slot is a gun you know: more while you still hold the pistol. A new card comes in the 2nd choice of a day and every 3rd after
+const GUN = 0.12, NEXT_GUN = 0.04, NEW_FIRST = 2, NEW_EVERY = 3;
 const SHARES = ['stamina', 'speed', 'dmg', 'reload', 'xp', 'search', 'rate', 'knock', 'pickups']; // percentages on top of 1
 const AMOUNTS = ['maxHp', 'redraws', 'rare', 'medkits', 'freeCards', 'lastStand', 'crit', 'pierce', 'heal', 'breath', 'fire', 'shock', 'bounce', 'oil', 'chain', 'conduct', 'leech', 'noHearts'];
 
@@ -28,51 +30,70 @@ export function refreshStats(day) {
   hero.hp = Math.min(hero.hp, hero.maxHp); hero.stamina = Math.min(hero.stamina, hero.maxStamina);
 }
 
-export const xpNeeded = level => 12 * level;
+/** The first card comes quickly, then about 18 in a full day. */
+export const xpNeeded = level => 17 * level - 5;
 
 export function gainXp(day, xp) {
   day.xp += xp * day.stats.xp * (day.city.xp ?? 1);
   while (day.xp >= xpNeeded(day.level)) { day.xp -= xpNeeded(day.level); day.level++; day.choices.push('level'); }
 }
 
-export const held = (day, c) => (c.type === 'gold' ? day.gold : day.today)[c.id] ?? 0;
+export const held = (day, c) => (c.type === 'weapon' ? Number(day.gun.id === c.id) : (c.type === 'gold' ? day.gold : day.today)[c.id] ?? 0);
+/** A card you have never taken, on this day or any before it. */
+export const isNew = (day, id) => !day.deck.includes(id);
 
+/** Whether a card would be any use right now, found or not. */
+function fits(day, c, taken) {
+  if (taken.includes(c.id) || held(day, c) >= c.max || (c.needs && !c.needs.some(id => day.today[id]))) return false;
+  // A part is no use once you are on the roof
+  if (c.id === 'sparePart' && day.roof) return false;
+  return c.type !== 'gun' || (c.gun === day.gun.id && c.step === 1 + CARDS.filter(o => o.gun === c.gun && held(day, o)).length);
+}
+
+/** The cards you have found, by kind. */
 function pools(day, taken) {
-  const p = { gold: [], normal: [], rare: [], burst: [], cursed: [] };
-  for (const c of CARDS) {
-    if (taken.includes(c.id) || held(day, c) >= c.max || (c.needs && !c.needs.some(id => day.today[id]))) continue;
-    // A part is no use once you are on the roof
-    if (c.id === 'sparePart' && day.roof) continue;
-    if (c.type === 'gun') { if (c.gun === day.startGun && c.step === 1 + CARDS.filter(o => o.gun === c.gun && held(day, o)).length) p.normal.push(c); }
-    else p[c.rare ? 'rare' : c.type].push(c);
-  }
+  const p = { gold: [], normal: [], rare: [], weapon: [], burst: [], cursed: [] };
+  for (const c of CARDS) if (!isNew(day, c.id) && fits(day, c, taken)) p[c.type === 'gun' ? 'normal' : c.rare ? 'rare' : c.type].push(c);
   return p;
+}
+
+/** One you have not found yet, or null. Day 1 never brings a gun; after that a gun comes first, until you know one. */
+function newCard(day, goldAllowed) {
+  let from = CARDS.filter(c => isNew(day, c.id) && fits(day, c, []) && (goldAllowed || c.type !== 'gold'));
+  if (day.dayNo === 1) from = from.filter(c => c.type !== 'weapon' && !BURST_GUNS.includes(c.id));
+  else if (!day.deck.some(id => cardById(id).type === 'weapon')) from = from.filter(c => c.type === 'weapon');
+  return from.length ? day.rng.pick(from) : null;
 }
 
 function rollType(day, goldAllowed) {
   let r = day.rng.next();
-  for (const [type, chance] of [['gold', GOLD], ['cursed', CURSED], ['burst', BURST], ['rare', RARE + day.stats.rare]]) {
+  for (const [type, chance] of [['gold', GOLD], ['cursed', CURSED], ['burst', BURST], ['rare', RARE + day.stats.rare], ['weapon', day.gun.id === 'pistol' ? GUN : NEXT_GUN]]) {
     if (r < chance) return type === 'gold' && !goldAllowed ? 'normal' : type;
     r -= chance;
   }
   return 'normal';
 }
 
-/** One kind of card only: gold for escaping, normal for Head Start. */
+/** One kind of card only: gold for escaping, found or not; normal for Head Start. */
 function plainOffer(day, type) {
   const offer = [];
-  for (let n = 0; n < 3; n++) { const from = pools(day, offer)[type].filter(c => c.type === type); if (from.length) offer.push(day.rng.pick(from).id); }
+  for (let n = 0; n < 3; n++) { const from = CARDS.filter(c => c.type === type && !c.rare && (type === 'gold' || !isNew(day, c.id)) && fits(day, c, offer)); if (from.length) offer.push(day.rng.pick(from).id); }
   return offer;
 }
 const offerFor = day => (day.choices[0] === 'escape' ? plainOffer(day, 'gold') : day.choices[0] === 'free' ? plainOffer(day, 'normal') : makeOffer(day));
 
-/** Draws 3 different cards. Only a first draw can be guaranteed gold, so redrawing can lose it. */
+/** Draws 3 different cards. Only a first draw can be guaranteed gold, so redrawing can lose it. A new card is redrawn as another new one. */
 export function makeOffer(day, isRedraw = false) {
   const { rng } = day, offer = [], sure = !isRedraw && (day.goldDry >= DRY_LIMIT || (day.dayNo === 1 && day.offers === 0)) ? rng.int(3) : -1;
   let gold = sure >= 0 && pools(day, []).gold.length > 0;
+  const turn = day.offers + (isRedraw ? 0 : 1), fresh = turn % NEW_EVERY === NEW_FIRST ? newCard(day, !gold) : null;
+  // Never in the slot promised to gold
+  const freshSlot = !fresh ? -1 : gold ? (sure + 1 + rng.int(2)) % 3 : rng.int(3);
+  if (fresh?.type === 'gold') gold = true;
   for (let slot = 0; slot < 3; slot++) {
+    if (slot === freshSlot) { offer.push(fresh.id); continue; }
     const p = pools(day, offer), want = slot === sure ? 'gold' : rollType(day, !gold);
-    const from = [want, 'normal', 'burst', 'rare', 'cursed'].find(t => p[t].length);
+    const from = [want, 'normal', 'burst', 'rare', 'weapon', 'cursed'].find(t => p[t].length);
     if (!from) break;
     if (from === 'gold') gold = true;
     offer.push(rng.pick(p[from]).id);
@@ -110,7 +131,9 @@ function holdCard(day, id) {
   const c = cardById(id), { hero } = day, before = { hp: hero.maxHp, stamina: hero.maxStamina };
   // Two burst guns won't fit in two hands
   if (BURST_GUNS.includes(id)) for (const other of BURST_GUNS) delete day.bursts[other];
+  if (isNew(day, id)) { day.deck.push(id); day.fresh.push(id); }
   if (c.type === 'burst') day.bursts[id] = BURST_SECONDS;
+  else if (c.type === 'weapon') takeGun(day, id);
   else { const own = c.type === 'gold' ? day.gold : day.today; own[id] = (own[id] ?? 0) + 1; }
   if (c.type === 'gold') day.gained.push(id);
   if (id === 'sparePart') day.parts++;
@@ -132,7 +155,7 @@ export function pickCard(day, id) {
   const c = cardById(id);
   holdCard(day, id);
   if (c.type === 'gold') day.events.push({ type: 'gold', id, level: day.gold[id] });
-  else day.events.push({ type: 'card', id });
+  else day.events.push({ type: 'card', id, gun: c.type === 'weapon' });
   day.choices.shift(); nextChoice(day);
   return true;
 }

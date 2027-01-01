@@ -1,109 +1,134 @@
+// Guns as cards, endless ammo, and a deck that grows with what you find.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALL_GUNS, FOUND, GUNS, UNLOCK_KILLS } from '../src/data/guns.js';
+import { CARDS, cardById, FIRST_DECK } from '../src/data/cards.js';
 import { DOWNTOWN } from '../src/data/downtown.js';
-import { refreshStats } from '../src/rules/cards.js';
+import { ALL_GUNS, BURST_GUNS, GUNS } from '../src/data/guns.js';
+import { isNew, makeOffer, pickCard, redraw, refreshStats } from '../src/rules/cards.js';
 import { createDay, stepDay, STEP, takeEvents } from '../src/rules/day.js';
-import { giveGun, inHand } from '../src/rules/guns.js';
-import { putZombie } from '../src/rules/horde.js';
+import { inHand, takeGun } from '../src/rules/guns.js';
 import { restoreDay, snapshotDay } from '../src/rules/resume.js';
-import { openSave } from '../src/save.js';
 import { STREET } from './fixtures/street.js';
 
-const open = { ...STREET, circles: [], barrels: [], rects: [] }, EAST = Math.PI / 2;
-const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false }, fire = { ...still, aim: EAST, fire: true };
+const open = { ...STREET, circles: [], barrels: [], rects: [] };
+const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false }, fire = { ...still, aim: Math.PI / 2, fire: true };
 const newDay = (over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: open, ...over }); d.target = 0; d.xp = -1e9; return d; };
 const run = (d, s, inp = still) => { for (let i = 0; i < Math.round(s / STEP); i++) stepDay(d, { ...inp }, STEP); return d; };
-const until = (d, inp, stop, limit = 60) => { let n = 0; while (!stop() && n++ < limit / STEP) stepDay(d, { ...inp }, STEP); assert.ok(stop(), 'never happened'); };
-const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+const take = (d, id) => { d.phase = 'choice'; d.offer = [id]; d.choices = ['level']; assert.equal(pickCard(d, id), true); return d; };
+const type = id => cardById(id).type, isGun = id => type(id) === 'weapon' || BURST_GUNS.includes(id);
+const seeds = (n, fn) => { for (let seed = 1; seed <= n; seed++) fn(seed); };
 
-test('you start with one gun, and swapping does nothing until you find another', () => {
-  const d = newDay();
-  run(d, STEP, { ...still, swap: true });
-  assert.deepEqual([d.guns.length, d.gunIx, inHand(d).id], [1, 0, 'pistol']);
-  assert.equal(inHand(newDay({ gun: 'revolver' })).id, 'revolver');
+test('the first deck is 10 basic cards, and no guns', () => {
+  assert.equal(FIRST_DECK.length, 10);
+  for (const id of FIRST_DECK) assert.ok(['gold', 'normal'].includes(type(id)) && !cardById(id).rare && !cardById(id).needs, id);
 });
 
-test('a day has 6 crates, never holding the gun you started with', () => {
+test('a new card comes in the 2nd choice of a day and every 3rd after; the rest is cards you have', () => {
+  seeds(200, seed => {
+    const d = newDay({ seed, deck: FIRST_DECK }), fresh = Array.from({ length: 9 }, () => makeOffer(d).filter(id => isNew(d, id)).length);
+    assert.deepEqual(fresh, [0, 1, 0, 0, 1, 0, 0, 1, 0]);
+  });
+});
+
+test('day 1 never offers a gun, not even for 30 seconds', () => {
+  seeds(300, seed => { const d = newDay({ seed, dayNo: 1, deck: FIRST_DECK }); for (let i = 0; i < 9; i++) assert.ok(!makeOffer(d).some(isGun)); });
+});
+
+test('from day 2 the new card is a gun, until you know one', () => {
+  const later = new Set();
+  seeds(200, seed => {
+    const d = newDay({ seed, deck: FIRST_DECK }); makeOffer(d);
+    assert.ok(makeOffer(d).some(id => type(id) === 'weapon'));
+    const e = newDay({ seed, deck: [...FIRST_DECK, 'smg'] }); makeOffer(e); later.add(type(makeOffer(e).find(id => isNew(e, id))));
+  });
+  assert.ok(later.size > 3, 'then anything');
+});
+
+test('a choice never has two gold cards, new ones included, and keeps the gold it promised', () => {
+  seeds(300, seed => {
+    const d = newDay({ seed, deck: FIRST_DECK });
+    for (let i = 0; i < 20; i++) {
+      const due = d.goldDry >= 3, gold = makeOffer(d).filter(id => type(id) === 'gold').length;
+      assert.ok(gold <= 1 && (!due || gold === 1), `seed ${seed}`);
+    }
+  });
+});
+
+test('a redraw in a new-card choice still has a new card', () => {
+  seeds(100, seed => {
+    const d = newDay({ seed, deck: FIRST_DECK }); makeOffer(d); d.offer = makeOffer(d); d.phase = 'choice'; d.choices = ['level'];
+    assert.equal(redraw(d), true); assert.equal(d.offer.filter(id => isNew(d, id)).length, 1);
+  });
+});
+
+test('taking a new card puts it in the deck once, and it works at once', () => {
+  const d = take(newDay({ deck: FIRST_DECK }), 'ricochet'); take(d, 'ricochet');
+  assert.deepEqual([d.fresh, d.deck.filter(id => id === 'ricochet').length, d.stats.bounce, isNew(d, 'ricochet')], [['ricochet'], 1, 2, false]);
+  let seen = 0; for (let i = 0; i < 400; i++) { d.today = {}; if (makeOffer(d).includes('ricochet')) seen++; }
+  assert.ok(seen > 20, `${seen}`);
+});
+
+test('new upgrades are only for the gun in your hands, in order', () => {
+  seeds(400, seed => {
+    const d = newDay({ seed, deck: [...FIRST_DECK, 'smg'] }); makeOffer(d);
+    for (const id of makeOffer(d)) if (type(id) === 'gun') assert.equal(id, 'doubleTap');
+  });
+});
+
+test('with every card found, choices carry on without a new one', () => {
+  const d = newDay(); for (let i = 0; i < 200; i++) { const o = makeOffer(d); assert.equal(o.length, 3); assert.ok(!o.some(id => isNew(d, id))); }
+});
+
+test('escaping offers 3 gold cards, found or not', () => {
   const seen = new Set();
-  for (let seed = 1; seed <= 20; seed++) {
-    const d = newDay({ seed, city: DOWNTOWN, gun: 'shotgun' });
-    assert.equal(d.crates.length, 6);
-    for (const c of d.crates) { assert.ok(FOUND.includes(c.gun) && c.gun !== 'shotgun', c.gun); seen.add(c.gun); }
-    assert.equal(new Set(d.crates.map(c => c.gun)).size, 3, 'every other gun is out there');
-  }
-  assert.deepEqual([...seen].sort(), ['revolver', 'rifle', 'smg']);
+  seeds(60, seed => { const d = newDay({ seed, deck: FIRST_DECK }); d.choices = ['escape']; stepDay(d, still, STEP); assert.ok(d.offer.length === 3 && d.offer.every(id => type(id) === 'gold')); for (const id of d.offer) seen.add(id); });
+  assert.equal(seen.size, CARDS.filter(c => c.type === 'gold').length);
 });
 
-test('walking up to a crate takes its gun; a second crate adds bullets to the gun you hold', () => {
-  const d = newDay({ city: DOWNTOWN }), [a, b] = d.crates, total = () => d.guns[1].ammo + d.guns[1].spare;
-  Object.assign(d.hero, { x: a.x, z: a.z }); run(d, 0.1);
-  assert.deepEqual([d.gunIx, d.guns[1].id, total(), a.open], [1, a.gun, GUNS[a.gun].found, true]);
-  assert.ok(takeEvents(d).some(e => e.type === 'crate' && e.gun === a.gun && !e.more));
-  run(d, 1); assert.equal(total(), GUNS[a.gun].found, 'a crate opens once');
-  Object.assign(d.hero, { x: b.x, z: b.z }); run(d, 0.1);
-  assert.deepEqual([d.guns.length, d.guns[1].id, total()], [2, a.gun, GUNS[a.gun].found * 2]);
-  assert.ok(takeEvents(d).some(e => e.type === 'crate' && e.more));
+test('every day starts with the pistol, and a gun card replaces it, loaded', () => {
+  const d = newDay(); assert.equal(inHand(d).id, 'pistol');
+  take(d, 'shotgun'); assert.deepEqual(d.gun, { id: 'shotgun', ammo: GUNS.shotgun.mag, reloading: 0 });
+  assert.ok(!Object.keys(d.today).length, 'your old body cannot give a gun back');
+  for (let i = 0; i < 500; i++) assert.ok(!makeOffer(d).includes('shotgun'), 'not the gun you hold');
+  take(d, 'rifle'); assert.equal(inHand(d).id, 'rifle');
 });
 
-test('a found gun reloads from its own bullets, drops when empty, and the starting gun comes back', () => {
-  for (const id of FOUND) {
-    const d = newDay(); giveGun(d, id); takeEvents(d);
-    let shots = 0;
-    until(d, fire, () => { shots += takeEvents(d).filter(e => e.type === 'shot').length; return d.guns.length === 1; });
-    assert.equal(shots, GUNS[id].found, id);
-    assert.deepEqual([d.gunIx, inHand(d).id], [0, 'pistol']);
+test('guns you know come up more while you hold the pistol', () => {
+  const share = gun => { const d = newDay({ gun }); let n = 0; for (let i = 0; i < 4000; i++) if (makeOffer(d).some(id => type(id) === 'weapon')) n++; return n / 4000; };
+  const first = share('pistol'), next = share('smg');
+  assert.ok(first > 0.25 && first < 0.4 && next > 0.07 && next < 0.18, `${first} ${next}`);
+});
+
+test('no gun ever runs out', () => {
+  for (const id of ALL_GUNS) {
+    const d = newDay(), g = GUNS[id]; takeGun(d, id); run(d, 90, fire);
+    const shots = takeEvents(d).filter(e => e.type === 'shot').length, cycle = g.mag * g.every + g.reload;
+    assert.ok(shots > 90 / cycle * g.mag * 0.85, `${id} ${shots}`);
   }
 });
 
-test('a starting gun never runs out', () => {
-  for (const id of ALL_GUNS) { const d = newDay({ gun: id }); run(d, 40, fire); assert.ok(d.guns.length === 1 && takeEvents(d).filter(e => e.type === 'shot').length > GUNS[id].mag * 2, id); }
+test('the pistol is the weakest gun, by half or more', () => {
+  const power = ({ dmg, pellets, mag, every, reload }) => dmg * pellets * mag / (mag * every + reload), weak = power(GUNS.pistol);
+  for (const id of ALL_GUNS.slice(1)) assert.ok(power(GUNS[id]) * GUNS[id].pierce > weak * 2, id);
 });
 
-test('150 kills with a found gun, over several days, unlocks it as a starting gun', () => {
-  const storage = memory(), save = openSave(storage);
-  assert.equal(save.canStart('revolver'), false); assert.equal(save.canStart('pistol'), true);
-  const d = newDay(); giveGun(d, 'revolver');
-  putZombie(d, 'walker', d.hero.x + 4, d.hero.z); until(d, fire, () => d.kills === 1);
-  assert.deepEqual(d.gunKills, { revolver: 1 });
-  d.gunIx = 0; putZombie(d, 'walker', d.hero.x + 4, d.hero.z); until(d, fire, () => d.kills === 2);
-  assert.deepEqual(d.gunKills, { revolver: 1 }, 'the pistol\'s kills are not counted');
-  save.setStartGun('revolver'); assert.equal(save.data.startGun, 'pistol', 'still locked');
-  save.endDay({ t: 1, kills: 90, score: 1, gunKills: { revolver: 90 } });
-  assert.equal(save.canStart('revolver'), false);
-  save.endDay({ t: 1, kills: 60, score: 1, gunKills: { revolver: UNLOCK_KILLS - 90 } });
-  assert.equal(save.canStart('revolver'), true);
-  save.setStartGun('revolver');
-  assert.deepEqual([openSave(storage).data.startGun, openSave(storage).data.gunKills.revolver], ['revolver', 150]);
-});
-
-test('a save that names a locked or made-up starting gun goes back to the pistol', () => {
-  for (const startGun of ['rifle', 'cannon', 7, undefined]) {
-    const s = memory(); s.setItem('last-lift-out:save', JSON.stringify({ version: 1, dayNo: 3, gold: {}, gunKills: { rifle: 149 }, startGun }));
-    assert.equal(openSave(s).data.startGun, 'pistol');
-  }
-});
-
-test('burst guns last 30 s, need no ammo, then give the old gun back', () => {
-  for (const id of ['autoShotgun', 'heavyGun']) {
-    const d = newDay(); giveGun(d, 'rifle'); d.guns[1].ammo = 2; d.bursts = { [id]: 30 }; refreshStats(d); takeEvents(d);
+test('burst guns last 30 s, then give your own gun back with its bullets', () => {
+  for (const id of BURST_GUNS) {
+    const d = newDay(); takeGun(d, 'rifle'); d.gun.ammo = 2; d.bursts = { [id]: 30 }; refreshStats(d); takeEvents(d);
     assert.equal(inHand(d).id, id);
     run(d, 29.9, fire);
     const shots = takeEvents(d).filter(e => e.type === 'shot');
     assert.ok(shots.length > 29 / GUNS[id].every && shots.every(s => s.gun === id), `${id} ${shots.length}`);
     run(d, 0.3);
-    assert.deepEqual([inHand(d).id, d.guns[1].ammo], ['rifle', 2]);
+    assert.deepEqual([inHand(d).id, d.gun.ammo], ['rifle', 2]);
   }
 });
 
-test('closing the app keeps found guns, opened crates and gun kills', () => {
-  const given = { city: DOWNTOWN, gold: {}, yesterday: null }, d = newDay({ city: DOWNTOWN }), c = d.crates[2];
-  Object.assign(d.hero, { x: c.x, z: c.z }); run(d, 0.1); d.gunKills = { smg: 4 };
+test('closing the app keeps your gun and new cards; a day from the time of crates carries on', () => {
+  const given = { city: DOWNTOWN, gold: {}, deck: [...FIRST_DECK, 'revolver'], yesterday: null }, d = take(newDay({ city: DOWNTOWN, deck: FIRST_DECK }), 'revolver'); d.gun.ammo = 2;
   const back = restoreDay(JSON.parse(JSON.stringify(snapshotDay(d))), given);
-  assert.deepEqual([back.guns, back.gunIx, back.crates, back.gunKills], [d.guns, 1, d.crates, d.gunKills]);
-  // A day kept from before there were crates
-  const { crates, gunKills, ...old } = snapshotDay(newDay({ city: DOWNTOWN }));
-  const older = restoreDay({ ...old, guns: [{ id: 'pistol', ammo: 9, reloading: 0 }, { id: 'shotgun', ammo: 6, reloading: 0 }], gunIx: 1 }, given);
-  assert.deepEqual([older.guns.map(g => g.id), older.gunIx, older.crates.length, older.gunKills], [['pistol'], 0, 6, {}]);
-  assert.equal(restoreDay({ ...old, crates, guns: [{ id: 'cannon', ammo: 1, reloading: 0 }] }, given), null);
+  assert.deepEqual([back.gun, back.fresh, isNew(back, 'revolver')], [{ id: 'revolver', ammo: 2, reloading: 0 }, ['revolver'], false]);
+  const { gun, fresh, ...old } = snapshotDay(newDay({ city: DOWNTOWN })), crates = { ...old, startGun: 'pistol', gunIx: 1, crates: [], gunKills: { smg: 3 }, guns: [{ id: 'pistol', ammo: 9, reloading: 0 }, { id: 'smg', ammo: 30, spare: 12, reloading: 0 }] };
+  assert.deepEqual(restoreDay(crates, given).gun, { id: 'smg', ammo: 30, reloading: 0 });
+  assert.equal(restoreDay({ ...crates, guns: [] }, given), null);
 });

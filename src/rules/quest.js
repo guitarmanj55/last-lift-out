@@ -74,7 +74,7 @@ export function marker(day) {
 /** Swaps the streets for the roof. */
 export function toRoof(day) {
   day.city = ROOF; day.grid = makeGrid(ROOF); day.field = null; day.horde = makeHorde(ROOF);
-  Object.assign(day, { alive: 0, barrels: [], crates: [], oil: [], blasts: [], oldBody: -1, roof: true });
+  Object.assign(day, { alive: 0, barrels: [], oil: [], blasts: [], oldBody: -1, roof: true });
   Object.assign(day.quest, { drops: [], alarms: [], giant: -1, searching: -1, search: 0 });
 }
 
