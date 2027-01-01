@@ -15,6 +15,8 @@ import { drawMorning } from './ui/morning.js';
 import { drawNight } from './ui/night.js';
 import { drawHud, showNote } from './ui/hud.js';
 import { Controls } from './ui/input.js';
+import { Settings } from './ui/settings.js';
+import { SlowWatch } from './render/quality.js';
 
 const $ = id => document.getElementById(id);
 const portrait = matchMedia('(orientation: portrait)');
@@ -28,7 +30,7 @@ const given = () => { const { yesterday } = save.data.city.downtown; return { ci
 
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),
-  save, day: null, mode: 'menu', slow: 0, debug: null,
+  save, sound, day: null, mode: 'menu', slow: 0, debug: null,
   live: false, // a real day is under way: worth keeping, and it counts when it ends
 
   setDay(day, live) {
@@ -46,10 +48,10 @@ const game = {
     if (day) game.setDay(day, true); else { save.clearDay(); game.newDay(); }
     game.setMode('menu');
   },
-  /** menu, collection, play, choice, paused or dead */
+  /** menu, collection, settings, play, choice, paused or dead */
   setMode(mode) {
     game.mode = mode;
-    for (const id of ['menu', 'collection', 'choice', 'paused', 'dead']) $(id).hidden = id !== mode;
+    for (const id of ['menu', 'collection', 'settings', 'choice', 'paused', 'dead']) $(id).hidden = id !== mode;
     $('hud').hidden = mode !== 'play';
     if (mode !== 'play') game.controls.release();
     game.controls.active = mode === 'play';
@@ -70,6 +72,14 @@ const choice = new Choice({
 });
 game.choice = choice;
 
+const settings = new Settings(save, {
+  apply(s) { sound.setOn(s.sound); game.view.applySettings(s); game.controls.swapped = s.swapSticks; },
+  // A new save means any day under way belongs to the old one
+  replaced() { game.live = false; game.home(); },
+  close(from) { game.setMode(from); },
+});
+
+const watch = new SlowWatch();
 function react(events) {
   let kills = 0;
   for (const e of events) {
@@ -132,7 +142,11 @@ function loop(now) {
   if (game.mode === 'play' || game.mode === 'falling' || settle > 0 || game.view.stale) game.view.draw(day, events, dt, simDt);
   const hurt = $('hurt'), o = Number(hurt.style.opacity);
   if (o > 0) hurt.style.opacity = Math.max(0, o - dt * 3);
-  if (game.mode === 'play') game.debug?.frame(ms);
+  if (game.mode === 'play') {
+    game.debug?.frame(ms);
+    const level = game.debug?.test ? game.view.level : watch.frame(ms, game.view.level);
+    if (level !== game.view.level) game.view.setQuality(level);
+  }
   if (game.mode === 'play' && day.phase === 'escaped') endDay();
   if (game.mode === 'play' && day.phase === 'choice') { game.setMode('choice'); choice.open(day); }
 }
@@ -145,13 +159,15 @@ $('collectionBtn').onclick = () => { drawCollection(save.data.gold, save.deck); 
 $('shelfTurn').onclick = turnShelf;
 $('shelf').onclick = e => { const id = e.target.closest('[data-tile]')?.dataset.tile; if (id) readTile(id); };
 $('collectionBack').onclick = () => game.setMode('menu');
+for (const b of document.querySelectorAll('.settingsBtn')) b.onclick = () => { const from = game.mode; game.setMode('settings'); settings.open(from); };
+$('switches').addEventListener('click', () => sound.start()); // a tap, as iOS needs
 $('pauseBtn').onclick = () => game.pause();
 $('healBtn').onclick = () => { game.controls.heal = true; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); else game.view.stale = true; });
 window.addEventListener('blur', () => game.pause());
 window.addEventListener('pagehide', () => game.pause());
 portrait.addEventListener('change', () => { if (portrait.matches) game.pause(); });
-for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
+for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
 async function openSpeed() {

@@ -22,12 +22,16 @@ export class View {
     this.hero = new HeroView(this.scene); this.fx = new Fx(this.scene);
     this.at = { x: 0, z: 0 }; this.shake = 0; this.time = 0; this.barrels = [];
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2); this.point = new THREE.Vector3(); this.ndc = new THREE.Vector2();
+    this.shakes = this.shadows = true;
     this.stale = true; // the picture needs drawing again, even on a still screen
     this.setQuality(START);
     window.addEventListener('resize', () => this.resize());
   }
 
-  setQuality(level) { this.level = level; this.hero.setShadow(QUALITY[level].shadow); this.resize(); }
+  setQuality(level) { this.level = level; this.hero.setShadow(this.shadows ? QUALITY[level].shadow : 0); this.resize(); }
+
+  /** What you chose in Settings. */
+  applySettings({ shake, blood, shadows }) { this.shakes = shake; this.fx.bloody = blood; this.shadows = shadows; this.setQuality(this.level); }
 
   resize() {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.level].sharp));
@@ -69,7 +73,7 @@ export class View {
     const g = this.goal(day, hero), k = 1 - Math.exp(-5 * dt);
     this.at.x += (g.x - this.at.x) * k; this.at.z += (g.z - this.at.z) * k;
     this.shake = Math.max(0, this.shake - dt * 1.7);
-    const s = this.shake ** 2 * 0.5, x = this.at.x + Math.sin(this.time * 61) * s;
+    const s = this.shakes ? this.shake ** 2 * 0.5 : 0, x = this.at.x + Math.sin(this.time * 61) * s;
     this.camera.position.set(x, 13.2, this.at.z + 11.6 + Math.sin(this.time * 73) * s);
     this.camera.lookAt(x, 0.6, this.at.z - 2.1);
     this.renderer.render(this.scene, this.camera);

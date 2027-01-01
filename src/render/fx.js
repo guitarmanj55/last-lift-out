@@ -51,7 +51,7 @@ export class Fx {
   }
 
   blood(x, z, dx, dz, n, force = 1) {
-    for (let k = 0; k < n; k++) this.bit(x, rand(0.8, 1.6), z, (dx * rand(1, 6) + rand(-1.6, 1.6)) * force, rand(0.5, 4.5) * force, (dz * rand(1, 6) + rand(-1.6, 1.6)) * force, rand(0.05, 0.13), k % 4 ? 0x9c1010 : 0x5d0808);
+    for (let k = 0; k < n; k++) this.bit(x, rand(0.8, 1.6), z, (dx * rand(1, 6) + rand(-1.6, 1.6)) * force, rand(0.5, 4.5) * force, (dz * rand(1, 6) + rand(-1.6, 1.6)) * force, rand(0.05, 0.13), this.bloody ? (k % 4 ? 0x9c1010 : 0x5d0808) : (k % 4 ? 0x8b8f86 : 0x55584f)); // dust instead, so hits still show
   }
 
   stain(x, z, size, color = 0x3d0404) {
@@ -113,7 +113,7 @@ export class Fx {
     if (e.type === 'hit') this.blood(e.x, e.z, e.dx, e.dz, 2);
     if (e.type === 'kill') {
       this.blood(e.x, e.z, e.dx, e.dz, e.hard ? 14 : 7, e.hard ? 1.4 : 1);
-      this.stain(e.x + e.dx * rand(0.3, 1.4), e.z + e.dz * rand(0.3, 1.4), rand(1, e.hard ? 2.9 : 1.9));
+      if (this.bloody) this.stain(e.x + e.dx * rand(0.3, 1.4), e.z + e.dz * rand(0.3, 1.4), rand(1, e.hard ? 2.9 : 1.9));
     }
     if (e.type === 'boom') { this.boom(e.x, e.z); return 0.8; }
     if (e.type === 'blast') { this.blast(e.x, e.z, e.r); return 0.16; }

@@ -14,9 +14,13 @@ const SHOTS = {
 const TAKES = { groan: 7, step: 4, splat: 3, thump: 2, casing: 2 };
 
 export class Sound {
-  constructor() { this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, pulse: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
+  constructor() { this.on = true; this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, pulse: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
+
+  /** The Sound setting. Off means silent at once, and nothing is worked out for it. */
+  setOn(on) { this.on = on; if (on) this.ac?.resume(); else this.ac?.suspend(); }
 
   start() {
+    if (!this.on) return;
     if (this.ac) { this.ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -114,7 +118,7 @@ export class Sound {
   }
   /** Plays what just happened. A crowd hit at once makes a few sounds, not dozens. */
   play(events) {
-    if (!this.ac) return;
+    if (!this.ac || !this.on) return;
     let kills = 0, hits = 0, blasts = 0, zaps = 0;
     for (const e of events) {
       if (e.type === 'shot') { const { wide } = e, [low, high, len, vol, thump] = SHOTS[e.gun]; this.burst(rand(low, high), len, vol, thump); this.say('casing', wide ? 0.12 : 0.07, { rate: wide ? 0.55 : rand(0.9, 1.1) }); }
@@ -141,7 +145,7 @@ export class Sound {
       else if (e.type === 'escaped') this.notes([262, 330, 392, 523, 659, 784], 0.12, 0.2);
     }
   }
-  pause(on) { if (this.ac) { if (on) this.ac.suspend(); else this.ac.resume(); } }
+  pause(on) { if (this.ac) { if (on || !this.on) this.ac.suspend(); else this.ac.resume(); } }
   boom() { this.burst(1100, 1.1, 1, 85); }
   bite() { this.burst(420, 0.2, 0.4, 90); }
 }

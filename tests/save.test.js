@@ -140,3 +140,19 @@ test('settings are kept', () => {
   const { data } = openSave(s);
   assert.deepEqual([data.settings.shake, 'cheat' in data.settings], [false, false]);
 });
+
+test('erasing everything goes back to day 1 and leaves nothing behind', () => {
+  const s = filled(), save = openSave(s);
+  save.setSetting('sound', false); save.endDay({ score: 50, t: 90, kills: 3 }); save.saveDay({ dayNo: 2 });
+  assert.equal(save.eraseAll(), true);
+  assert.deepEqual([save.data.dayNo, save.data.gold, save.data.settings.sound, save.loadDay(), s.m.size], [1, {}, true, null, 0]);
+  save.addGold('goodBoots');
+  assert.deepEqual(openSave(s).data.gold, { goodBoots: 1 }, 'the erased save must not come back');
+  assert.equal(JSON.parse(s.m.get(OLD) ?? '{"gold":{}}').gold.thickSkin, undefined);
+});
+
+test('a save from a newer version is never erased', () => {
+  const s = store({ [MAIN]: '{"version":99}' });
+  assert.equal(openSave(s).eraseAll(), false);
+  assert.equal(s.m.get(MAIN), '{"version":99}');
+});

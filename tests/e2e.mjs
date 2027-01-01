@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Five parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days`, `escape` or `guns`. No name runs all, one after the other
-const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Six parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days`, `escape`, `guns` or `settings`. No name runs all, one after the other
+const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154, settings: 9156 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -315,6 +315,67 @@ async function guns(page, { check }) {
   await shot(page, 'other-cards-full');
 }
 
+// Every switch works at once and is kept; a backup brings everything back; erasing asks twice.
+async function settings(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  const now = () => page.evaluate(() => { const g = window.debug, { shakes, shadows, fx } = g.view; return { mode: g.mode, sound: g.sound.on, ac: g.sound.ac?.state, shake: shakes, blood: fx.bloody, shadows, torch: g.view.hero.torch?.castShadow, swapped: g.controls.swapped, day: g.save.data.dayNo, gold: g.save.data.gold }; });
+  await page.evaluate(() => { const { save } = window.debug; save.addGold('thickSkin'); save.addGold('thickSkin'); save.endDay({ score: 9, t: 80, kills: 4 }); });
+  await page.tap('#menu .settingsBtn');
+  check('no sound before the first tap that can start it', (await now()).ac === undefined);
+  await shot(page, 'settings');
+  for (const key of ['sound', 'shake', 'blood', 'shadows', 'swapSticks']) await page.tap(`[data-key=${key}]`);
+  const off = await now();
+  check('each switch works at once', !off.sound && !off.shake && !off.blood && !off.shadows && off.swapped, JSON.stringify(off));
+  await shot(page, 'settings-off');
+  await page.reload(); await page.waitForFunction(() => window.debug?.day);
+  const again = await now();
+  check('and is still set after reopening', !again.sound && !again.shake && !again.blood && !again.shadows && again.swapped, JSON.stringify(again));
+
+  // Swapped thumbs, and no sound at all while it is off
+  await page.tap('#play');
+  await page.evaluate(() => { const { day } = window.debug; day.target = 0; day.xp = -1e9; });
+  const cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  const from = await page.evaluate(() => window.debug.day.hero.x);
+  await touch('touchStart', [{ x: 720, y: 280, id: 1 }]); await touch('touchMove', [{ x: 765, y: 280, id: 1 }]);
+  await page.waitForTimeout(900);
+  const walked = await page.evaluate(() => window.debug.day.hero.x) - from;
+  await touch('touchEnd', []);
+  check('with thumbs swapped, the right one walks', walked > 1.5, String(walked));
+  check('sound off starts no sound', (await now()).ac === undefined || (await now()).ac === 'suspended', String((await now()).ac));
+  await page.tap('#pauseBtn'); await page.tap('#paused .settingsBtn'); await page.tap('[data-key=sound]');
+  await page.waitForFunction(() => window.debug.sound.ac?.state === 'running', null, { timeout: 5000 });
+  check('switching sound on starts it from that tap', true);
+  await page.tap('#settingsBack');
+  check('Back returns to the paused game', (await now()).mode === 'paused' && await page.locator('#paused').isVisible());
+
+  // Backup out, erase, backup in
+  await page.tap('#paused .settingsBtn');
+  const code = await page.evaluate(() => window.debug.save.exportCode());
+  await page.tap('#eraseBtn'); await shot(page, 'erase-first');
+  await page.tap('#askNo'); check('Cancel erases nothing', (await now()).day === 2);
+  await page.tap('#eraseBtn');
+  const first = await page.locator('#askYes').boundingBox();
+  await page.tap('#askYes');
+  check('the second question is asked, and a double tap would only cancel', (await now()).day === 2 && await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id !== 'askYes', { x: first.x + first.width / 2, y: first.y + first.height / 2 }));
+  await shot(page, 'erase-second');
+  await page.tap('#askYes');
+  const gone = await now();
+  check('erasing goes back to day 1 with no cards, and no day to carry on', gone.day === 1 && !gone.gold.thickSkin && gone.mode === 'menu' && (await page.textContent('#play')) === 'Start day 1', JSON.stringify(gone));
+  await page.tap('#menu .settingsBtn'); await page.tap('#pasteCode'); await page.fill('#askCode', code.slice(0, -3)); await page.tap('#askYes');
+  check('half a code is refused and explained', (await page.textContent('#askError')).includes("isn't complete") && (await now()).day === 1);
+  await shot(page, 'paste');
+  await page.fill('#askCode', ` ${code}\n`); await page.tap('#askYes');
+  const back = await now();
+  check('the whole code brings back the day, gold and settings', back.day === 2 && back.gold.thickSkin === 2 && back.swapped && back.mode === 'menu', JSON.stringify(back));
+  await page.evaluate(() => { const g = window.debug; g.newDay(); g.setMode('play'); const { day } = g; day.xp = -1e9; day.target = 0; day.hero.hp = 1e6; for (const i in day.horde.state) if (day.horde.state[i] === 1) { day.horde.state[i] = 0; day.alive--; } });
+  // Every kind side by side, to tell apart at a glance
+  await page.evaluate(async () => { const { putZombie } = await import('./src/rules/horde.js'), { day } = window.debug, { hero, horde: h } = day; hero.aim = hero.pAim = 0; ['walker', 'runner', 'giant', 'old', 'walker', 'runner'].forEach((k, n) => { const i = putZombie(day, k, hero.x - 5 + n * 2.2, hero.z - 4); h.stun[i] = 9; }); });
+  await page.waitForTimeout(250);
+  await shot(page, 'kinds');
+}
+
 const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
 
 await runPhoneCheck({
@@ -326,6 +387,9 @@ await runPhoneCheck({
     { name: 'playing', open: start },
     { name: 'collection', open: async (page) => { await page.click('#collectionBtn'); }, overlay: '#collection' },
     { name: 'other cards', open: async (page) => { await page.click('#collectionBtn'); await page.click('#shelfTurn'); }, overlay: '#collection' },
+    { name: 'settings', open: async (page) => { await page.click('#menu .settingsBtn'); }, overlay: '#settings' },
+    { name: 'paste code', open: async (page) => { await page.click('#menu .settingsBtn'); await page.click('#pasteCode'); }, overlay: '#ask' },
+    { name: 'erase', open: async (page) => { await page.click('#menu .settingsBtn'); await page.click('#eraseBtn'); }, overlay: '#ask' },
     { name: 'pause', open: async (page) => { await start(page); await page.click('#pauseBtn'); }, overlay: '#paused' },
     { name: 'died', path: '/?debug=1', overlay: '#dead', open: async (page) => {
       await start(page);
@@ -333,5 +397,5 @@ await runPhoneCheck({
       await page.locator('#dead').waitFor({ timeout: 30000 });
     } },
   ],
-  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); if (!PART || PART === 'guns') await guns(page, ctx); },
+  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); if (!PART || PART === 'guns') await guns(page, ctx); if (!PART || PART === 'settings') await settings(page, ctx); },
 });

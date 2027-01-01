@@ -9,6 +9,9 @@ export function follow(length, max) {
   return { shift, push: (length - shift) / RING };
 }
 
+/** Which stick a touch here belongs to: 0 moves, 1 fires. */
+export const roleAt = (x, width, swapped) => Number((x < width / 2) === swapped);
+
 export function stickToInput(left, right) {
   const l = Math.hypot(left.x, left.y), r = Math.hypot(right.x, right.y), moving = l > DEAD_ZONE, k = l > 1 ? 1 / l : 1;
   return {
@@ -22,7 +25,7 @@ export class Controls {
   constructor(pad, knobL, knobR) {
     this.pad = pad;
     this.sticks = [{ el: knobL, max: FOLLOW[0], id: null, x: 0, y: 0 }, { el: knobR, max: FOLLOW[1], id: null, x: 0, y: 0 }];
-    this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.heal = false; this.active = false;
+    this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.heal = false; this.active = false; this.swapped = false;
     pad.addEventListener('pointerdown', e => this.down(e));
     pad.addEventListener('pointermove', e => this.move(e));
     for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, e => this.up(e));
@@ -32,7 +35,7 @@ export class Controls {
 
   down(e) {
     if (e.pointerType === 'mouse') { this.mouse.down = this.mouse.used = true; return; }
-    const s = this.sticks[e.clientX < innerWidth / 2 ? 0 : 1];
+    const s = this.sticks[roleAt(e.clientX, innerWidth, this.swapped)];
     if (s.id !== null) return;
     Object.assign(s, { id: e.pointerId, ox: e.clientX, oy: e.clientY });
     try { this.pad.setPointerCapture(e.pointerId); } catch { /* the finger has already lifted */ }

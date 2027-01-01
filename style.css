@@ -97,3 +97,14 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 #turn { position: fixed; inset: 0; display: none; place-items: center; background: var(--bg); font-size: 22px; font-weight: 700; }
 @media (orientation: portrait) { #turn { display: grid; } .bottom { visibility: hidden; } }
+
+.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+.settings .plate { padding: 12px 20px; } .settings h2 { font-size: 20px; line-height: 1.2; margin-bottom: 6px; } .settings p { color: #d5d8dd; margin-bottom: 12px; } .settings .row button { background: #2c3749; }
+#switches button { flex: 1; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0; background: none; border-radius: 0; text-align: left; } #switches button + button { border-top: 1px solid #2c3749; }
+#switches .state { display: flex; align-items: center; gap: 12px; color: var(--muted); } #switches .state::after { content: ""; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #7c8796; }
+#switches [aria-checked=true] .state { color: var(--text); } #switches [aria-checked=true] .state::after { background: var(--text); border-color: var(--text); }
+button.danger { background: none; color: #ff9a92; padding: 0; } .go.danger { background: #ff9a92; color: #2a0705; padding: 0 22px; }
+#ask { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: inherit; background: var(--bg); } #ask:has(textarea:not([hidden])) { justify-content: flex-start; }
+#ask h2 { font-size: 28px; line-height: 1.1; } #ask p { max-width: 56ch; color: #d5d8dd; } #askError { color: #ff9a92 !important; font-weight: 700; } #askError:empty { display: none; }
+#ask .row { width: 100%; } #ask .go.danger { margin-left: auto; }
+#ask textarea { width: 100%; height: 84px; resize: none; padding: 10px 12px; border-radius: 8px; border: 2px solid #4a566a; background: #10151f; color: var(--text); font: 500 16px/1.3 ui-monospace, Consolas, monospace; user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; touch-action: auto; }

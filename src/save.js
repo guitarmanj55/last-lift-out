@@ -103,6 +103,13 @@ export function openSave(storage) {
     loadDay() {
       return attempt(() => { const d = JSON.parse(storage.getItem(DAY)); return d?.version === VERSION && isObj(d.day) ? d.day : null; });
     },
+    /** Back to day 1 with nothing found. Returns false, changing nothing, if this phone won't let it. */
+    eraseAll() {
+      if (locked) return false;
+      try { for (const k of [DAY, OLD, `${KEY}:damaged`, KEY]) storage.removeItem(k); } catch { return false; }
+      data = clean({ dayNo: 1, gold: {} }); lastGood = null; status = 'fresh';
+      return true;
+    },
     clearDay() { attempt(() => storage.removeItem(DAY)); },
     exportCode() {
       const bytes = new TextEncoder().encode(JSON.stringify(data)), body = btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
