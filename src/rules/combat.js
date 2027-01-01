@@ -44,7 +44,7 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0, stun = 0.
   day.hero.stamina = Math.min(day.hero.maxStamina, day.hero.stamina + day.stats.breath);
   day.points += ZOMBIES[kind].points;
   gainXp(day, ZOMBIES[kind].xp);
-  day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0 });
+  day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0, gun: day.credit, count: day.gunKills[day.credit] });
   dropFrom(day, i);
   if (kind === 'old') returnCard(day);
   return true;

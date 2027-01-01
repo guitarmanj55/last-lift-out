@@ -1,5 +1,6 @@
 // The hero: yellow coat, gun, torch and its beam.
 import * as THREE from '../../vendor/three.module.min.js';
+import { inHand } from '../rules/guns.js';
 import { Builder, flatMat, glow, turn } from './kit.js';
 
 const COAT = 0xf2dc3c;
@@ -21,11 +22,17 @@ export class HeroView {
       .box(0.34, 0.3, 0.34, 0, 1.66, 0, 0xd7a583).box(0.4, 0.2, 0.42, 0, 1.79, -0.03, COAT).box(0.4, 0.3, 0.12, 0, 1.66, -0.19, COAT)
       .box(0.15, 0.15, 0.5, 0.3, 1.36, 0.22, COAT, { ry: -0.3 }).box(0.15, 0.15, 0.55, -0.27, 1.34, 0.24, COAT, { ry: 0.42 })
       .box(0.12, 0.12, 0.13, 0.18, 1.36, 0.5, 0xd7a583).box(0.12, 0.12, 0.13, -0.12, 1.34, 0.52, 0xd7a583)));
-    const gunMesh = {
+    const STEEL = 0x3a3f47, DARK = 0x1c1e22, WOOD = 0x7a4a26, gunMesh = {
       pistol: mesh(new Builder().box(0.07, 0.12, 0.34, 0.1, 1.4, 0.68, 0x3a3f47).box(0.06, 0.16, 0.08, 0.1, 1.3, 0.56, 0x1c1e22)),
       shotgun: mesh(new Builder().box(0.09, 0.1, 0.95, 0.08, 1.39, 0.72, 0x3a3f47).box(0.12, 0.12, 0.3, 0.08, 1.33, 0.8, 0x7a4a26).box(0.1, 0.17, 0.34, 0.08, 1.32, 0.16, 0x7a4a26)),
+      smg: mesh(new Builder().box(0.1, 0.15, 0.46, 0.09, 1.39, 0.68, STEEL).box(0.05, 0.05, 0.16, 0.09, 1.41, 0.96, DARK).box(0.06, 0.34, 0.09, 0.09, 1.2, 0.66, DARK)),
+      revolver: mesh(new Builder().box(0.07, 0.08, 0.5, 0.1, 1.43, 0.78, 0xa9b0b8).box(0.13, 0.13, 0.16, 0.1, 1.4, 0.62, 0x868e97).box(0.06, 0.18, 0.09, 0.1, 1.29, 0.52, WOOD)),
+      rifle: mesh(new Builder().box(0.06, 0.07, 1.3, 0.08, 1.41, 0.95, STEEL).box(0.1, 0.12, 0.62, 0.08, 1.35, 0.55, WOOD).box(0.09, 0.17, 0.36, 0.08, 1.31, 0.12, WOOD).box(0.08, 0.08, 0.34, 0.08, 1.52, 0.6, DARK)),
+      autoShotgun: mesh(new Builder().box(0.13, 0.14, 0.95, 0.08, 1.39, 0.74, DARK).box(0.3, 0.26, 0.24, 0.08, 1.24, 0.72, 0x8c2f24).box(0.1, 0.17, 0.34, 0.08, 1.32, 0.16, DARK)),
+      heavyGun: mesh(new Builder().box(0.2, 0.2, 0.72, 0.08, 1.38, 0.62, STEEL).box(0.1, 0.1, 0.7, 0.08, 1.4, 1.28, DARK).box(0.34, 0.26, 0.28, 0.24, 1.24, 0.56, 0x4f6a57)),
     };
-    torso.add(gunMesh.pistol, gunMesh.shotgun);
+    this.second = mesh(new Builder().box(0.07, 0.12, 0.34, -0.16, 1.4, 0.7, STEEL).box(0.06, 0.16, 0.08, -0.16, 1.3, 0.58, DARK));
+    torso.add(...Object.values(gunMesh), this.second);
     this.guns = gunMesh;
     this.legs = [-1, 1].map(s => { const m = mesh(new Builder().box(0.21, 0.78, 0.24, 0, -0.38, 0, 0x34465c).box(0.21, 0.13, 0.36, 0, -0.79, 0.06, 0x5a3420)); m.position.set(s * 0.14, 0.86, 0); hips.add(m); return m; });
     // The ring at the feet shows through a crowd
@@ -59,7 +66,9 @@ export class HeroView {
     this.recoil *= Math.exp(-14 * dt);
     this.torso.position.set(-sx * this.recoil * 0.12, Math.abs(Math.cos(this.phase)) * 0.04, -sz * this.recoil * 0.12);
     this.group.position.set(h.x, dead ? 0.2 : 0, h.z); this.group.rotation.z = dead ? Math.PI / 2 : 0; this.ring.visible = !dead;
-    for (const [id, m] of Object.entries(this.guns)) m.visible = id === day.guns[day.gunIx].id;
+    const held = inHand(day).id;
+    for (const [id, m] of Object.entries(this.guns)) m.visible = id === held;
+    this.second.visible = held === 'pistol' && Boolean(day.today.twinPistols);
     this.torch.position.set(h.x + sx * 0.55, 1.75, h.z + sz * 0.55); this.torch.target.position.set(h.x + sx * 9, 0.5, h.z + sz * 9);
     this.beam.position.set(h.x + sx * 0.7, 0.9, h.z + sz * 0.7); this.beam.rotation.y = h.aim; this.halo.position.set(h.x, 0.6, h.z);
   }

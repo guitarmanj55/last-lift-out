@@ -6,6 +6,11 @@ import { rain, SOUNDS } from './synth.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const VOICES = 16, HEARD = 24, STRIDE = 2.1;
 // How many versions of each to make, so repeats don't sound like repeats
+// Each gun's shot: lowest and highest pitch, length, loudness, thump
+const SHOTS = {
+  pistol: [4200, 5200, 0.14, 0.32, 170], smg: [4800, 5800, 0.09, 0.24, 200], shotgun: [2600, 3200, 0.42, 0.7, 120], revolver: [3000, 3600, 0.3, 0.6, 130], rifle: [3800, 4600, 0.5, 0.75, 100],
+  autoShotgun: [2600, 3200, 0.3, 0.5, 120], heavyGun: [3200, 3800, 0.12, 0.42, 140],
+};
 const TAKES = { groan: 7, step: 4, splat: 3, thump: 2, casing: 2 };
 
 export class Sound {
@@ -110,10 +115,14 @@ export class Sound {
   /** Plays what just happened. A crowd hit at once makes a few sounds, not dozens. */
   play(events) {
     if (!this.ac) return;
-    let kills = 0, hits = 0;
+    let kills = 0, hits = 0, blasts = 0, zaps = 0;
     for (const e of events) {
-      if (e.type === 'shot') { const wide = e.rays.length > 1; this[wide ? 'shotgun' : 'pistol'](); this.say('casing', wide ? 0.12 : 0.07, { rate: wide ? 0.55 : rand(0.9, 1.1) }); }
+      if (e.type === 'shot') { const { wide } = e, [low, high, len, vol, thump] = SHOTS[e.gun]; this.burst(rand(low, high), len, vol, thump); this.say('casing', wide ? 0.12 : 0.07, { rate: wide ? 0.55 : rand(0.9, 1.1) }); }
       else if (e.type === 'boom') { this.boom(); this.say('debris', 0.5, { at: e }); }
+      else if (e.type === 'blast') { if (blasts++ < 2) this.burst(1000, 0.5, 0.5, 90); }
+      else if (e.type === 'shock') { if (zaps++ < 2) this.burst(7000, 0.13, 0.22, 0, 'bandpass'); }
+      else if (e.type === 'crate') { this.say('rummage', 0.5); this.say('swap', 0.5, { rate: 0.8 }); this.notes([330, 415], 0.08, 0.12); }
+      else if (e.type === 'dropped') this.say('swap', 0.4, { rate: 0.65 });
       else if (e.type === 'kill') { if (kills++ < 3) this.say('splat', 0.5, { at: e, rate: e.kind === 'giant' ? 0.6 : rand(0.85, 1.2) }); }
       else if (e.type === 'hit') { if (hits++ < 2) this.say('thump', 0.3, { at: e, rate: rand(0.9, 1.2) }); }
       else if (e.type === 'bite') { this.bite(); this.say('groan', 0.4, { rate: rand(1.3, 1.6) }); }
@@ -136,8 +145,6 @@ export class Sound {
     }
   }
   pause(on) { if (this.ac) { if (on) this.ac.suspend(); else this.ac.resume(); } }
-  pistol() { this.burst(rand(4200, 5200), 0.14, 0.32, 170); }
-  shotgun() { this.burst(rand(2600, 3200), 0.42, 0.7, 120); }
   boom() { this.burst(1100, 1.1, 1, 85); }
   bite() { this.burst(420, 0.2, 0.4, 90); }
 }

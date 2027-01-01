@@ -1,5 +1,6 @@
 // The card choice: three lift plates. Lit buttons show the levels you already hold.
 import { cardById } from '../data/cards.js';
+import { shortName } from '../data/guns.js';
 import { held, pickCard, redraw, redrawsLeft, skipCard } from '../rules/cards.js';
 import { iconFor } from './icons.js';
 
@@ -14,7 +15,7 @@ export function pips(level, max, next = false) {
 
 export function lasts(card, level) {
   const of = Number.isFinite(card.max) && card.max > 1 ? `, level ${level} of ${card.max}` : '';
-  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun} card`, burst: '30 seconds', cursed: 'Today, cursed' }[card.type];
+  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun && shortName(card.gun)} card`, burst: '30 seconds', cursed: 'Today, cursed' }[card.type];
 }
 
 const plate = (day, id) => {

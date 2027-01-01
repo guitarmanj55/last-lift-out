@@ -31,7 +31,7 @@ export function refreshStats(day) {
 export const xpNeeded = level => 12 * level;
 
 export function gainXp(day, xp) {
-  day.xp += xp * day.stats.xp;
+  day.xp += xp * day.stats.xp * (day.city.xp ?? 1);
   while (day.xp >= xpNeeded(day.level)) { day.xp -= xpNeeded(day.level); day.level++; day.choices.push('level'); }
 }
 

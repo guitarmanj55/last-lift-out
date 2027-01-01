@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { ROOF } from '../data/roof.js';
 import { makeRng } from '../rules/rng.js';
+import { puddles } from './city.js';
 import { Builder, flatMat, glow, pool } from './kit.js';
 
 const ARRIVES = 14, { range: rand, next: chance } = makeRng(23);
@@ -21,7 +22,16 @@ export class EscapeView {
     this.geo = Object.fromEntries(Object.entries(PICKUPS).map(([k, v]) => { const b = new Builder(); v.build(b); return [k, b.build()]; }));
     this.mat = flatMat(); this.mat.emissive = new THREE.Color(0x333333);
     this.drops = new Map();
-    this.roof(); this.chopper();
+    this.crates = Array.from({ length: city.daily.crates }, () => this.crate());
+    this.roof(); this.chopper(); puddles(ROOF.puddles, scene);
+  }
+
+  /** A weapon crate: steel with pale bands, its lid off once it is empty. */
+  crate() {
+    const box = new Builder().box(1.5, 0.6, 0.8, 0, 0.3, 0, 0x56613f).box(0.14, 0.63, 0.83, -0.45, 0.31, 0, 0xcdd3c0).box(0.14, 0.63, 0.83, 0.45, 0.31, 0, 0xcdd3c0), group = new THREE.Group();
+    const lid = solid(new Builder().box(1.54, 0.12, 0.84, 0, 0, 0, 0x6d7a50).box(0.3, 0.05, 0.3, 0, 0.08, 0, 0xcdd3c0)), light = glow(0xe8f2d8, 3.6, 0.3, 0, 1.3, 0), floor = pool(0xe8f2d8, 5, 5, 0.32, 0, 0);
+    group.add(solid(box), lid, light, floor); this.scene.add(group);
+    return { group, lid, light, floor };
   }
 
   roof() {
@@ -62,6 +72,13 @@ export class EscapeView {
     if (!q) return;
     const beat = 0.5 + 0.5 * Math.sin(this.time * 3);
     q.hides.forEach((h, i) => { const [g, p] = this.marks[i]; g.visible = p.visible = !h.done; g.material.opacity = 0.22 + 0.3 * beat; });
+    this.crates.forEach(({ group, lid, light, floor }, i) => {
+      const c = day.crates[i];
+      group.visible = Boolean(c);
+      if (!c) return;
+      group.position.set(c.x, 0, c.z); group.rotation.y = i * 1.3; light.visible = floor.visible = !c.open; light.material.opacity = 0.14 + 0.16 * beat;
+      if (c.open) { lid.position.set(0, 0.34, 0.66); lid.rotation.x = 1.15; } else { lid.position.set(0, 0.66, 0); lid.rotation.x = 0; }
+    });
     for (const [d, m] of this.drops) if (!q.drops.includes(d)) { this.scene.remove(m); m.userData.light.material.dispose(); this.drops.delete(d); }
     for (const d of q.drops) {
       let m = this.drops.get(d);

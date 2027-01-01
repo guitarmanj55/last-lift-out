@@ -9,5 +9,7 @@ export const ROOF = {
   // They climb over the edge, all the way round
   doors: [[-17, -8], [-17, 0], [-17, 8], [17, -8], [17, 0], [17, 8], [-9, -11.4], [0, -11.4], [9, -11.4], [-9, 11.4], [9, 11.4]].map(([x, z]) => ({ x: X + x, z })),
   doorsOnly: true,
-  horde: (_, day) => Math.min(200, 50 + Math.floor((120 - day.quest.roofClock) * 2.2)),
+  // A last stand, not a place to grow: fewer card stops, faster zombies
+  xp: 0.3, runners: 0.33,
+  horde: (_, day) => Math.min(160, 40 + Math.floor((120 - day.quest.roofClock) * 1.2)),
 };

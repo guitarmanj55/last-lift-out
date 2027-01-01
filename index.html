@@ -38,16 +38,16 @@
   <div id="searching" hidden><span>Searching</span><div class="bar thin"><i></i></div></div>
   <button type="button" id="healBtn" hidden></button>
   <button type="button" id="pauseBtn">Pause</button>
-  <button type="button" id="gunBtn" aria-label="Swap gun"><b id="gunName"></b><span id="gunAmmo"></span></button>
+  <button type="button" id="gunBtn" aria-label="Swap gun"><b id="gunName"></b><span id="gunAmmo"></span><small id="gunOther"></small></button>
 </div>
 
 <div class="sheet" id="menu">
   <div class="panel">
-    <div class="plate lead"><p>Last Lift Out</p><h1 id="menuDay">Day 1</h1><p class="foot" id="menuText"></p></div>
+    <div class="plate lead"><p>Last Lift Out</p><h1 id="menuDay">Day 1</h1><p class="foot" id="menuText"></p><p id="saveNote"></p></div>
     <button type="button" class="plate dark" id="collectionBtn"><span class="head">Gold cards</span><span id="goldFound"></span><span class="foot">See them all</span></button>
     <div class="plate dark" id="menuRecords"></div>
   </div>
-  <div class="bottom"><p id="saveNote"></p><button type="button" class="speed">Speed test</button><button type="button" class="go" id="play">Start day 1</button></div>
+  <div class="bottom"><div id="guns" role="group" aria-label="Starting gun"></div><button type="button" class="speed">Speed test</button><button type="button" class="go" id="play">Start day 1</button></div>
 </div>
 <div class="over" id="paused" hidden><h1>Paused</h1><div class="row"><button type="button" class="go" id="carryOn">Carry on</button><button type="button" class="speed">Speed test</button></div></div>
 <div class="sheet" id="dead" hidden>

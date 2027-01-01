@@ -64,7 +64,7 @@ export function placeCarrier(day) {
 
 /** Brings one zombie in: from a dark gap if `doors`, or from somewhere near that you can't see. Returns -1 if no place was found. */
 export function spawnZombie(day, doors = true) {
-  const { rng, city, hero, field } = day, roll = rng.next(), kind = roll < 0.03 ? 'giant' : roll < 0.24 ? 'runner' : 'walker';
+  const { rng, city, hero, field } = day, roll = rng.next(), kind = roll < 0.03 ? 'giant' : roll < 0.03 + (city.runners ?? 0.21) ? 'runner' : 'walker';
   const unaware = city.wander && rng.next() < city.wander(day.t);
   const put = (x, z) => { const i = putZombie(day, kind, x, z); if (i >= 0 && unaware) day.horde.hunt[i] = 0; return i; };
   if (city.doorsOnly || (doors && rng.next() < 0.3)) {

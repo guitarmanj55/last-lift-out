@@ -54,7 +54,7 @@ export class HordeView {
         .replace('#include <color_vertex>', '#include <color_vertex>\nif(aMat>.5 && aMat<1.5) vColor *= aShirt;\nvEye = aMat>2.5 ? 1.-aAnim.w : 0.; vFlash = aFlash;')
         .replace('#include <begin_vertex>', 'vec3 transformed = pose(position);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEye; varying float vFlash;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEye*vec3(2.6,1.5,.15) + max(vFlash,0.)*vec3(.5,.34,.24) + max(-vFlash,0.)*vColor;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vEye*vec3(2.6,1.5,.15) + (vFlash>1.5 ? (vFlash-1.5)*vec3(.62,.17,.015) : max(vFlash,0.)*vec3(.5,.34,.24)) + max(-vFlash,0.)*vColor;');
     };
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     depth.onBeforeCompile = s => {
@@ -81,8 +81,9 @@ export class HordeView {
       const dead = h.state[i] === DEAD ? Math.min(1, h.t[i] * 5) : 0, sink = dead ? Math.max(0, h.t[i] - 16) : 0, k = n * 4;
       a[k] = h.phase[i]; a[k + 1] = dead ? 0 : h.gait[i]; a[k + 2] = dead ? 0 : h.lean[i]; a[k + 3] = dead;
       const old = h.kind[i] === OLD;
+      // A flash above 1.5 means on fire.
       // Yesterday's you: the yellow coat, glowing a little so it stands out in a crowd (a negative flash means lit in its own colours)
-      this.flash.array[n] = old && !dead ? (h.flash[i] > 0.05 ? h.flash[i] : -0.75) : h.flash[i];
+      this.flash.array[n] = old && !dead ? (h.flash[i] > 0.05 ? h.flash[i] : -0.75) : h.burn[i] > 0 ? 2.2 + 0.2 * Math.sin(h.t[i] * 31) : h.flash[i];
       if (this.seeds[n] !== h.seed[i]) { this.seeds[n] = h.seed[i]; (old ? COAT : SHIRTS[Math.floor(h.seed[i] * 7) % SHIRTS.length]).toArray(this.shirt.array, n * 3); this.shirt.needsUpdate = true; }
       this.q.setFromAxisAngle(this.up, h.yaw[i]);
       if (dead) this.q.premultiply(this.fall.setFromAxisAngle(this.v.set(h.fallX[i], 0, h.fallZ[i]).normalize(), h.fall[i]));

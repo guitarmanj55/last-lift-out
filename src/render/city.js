@@ -28,6 +28,19 @@ const wallMat = shrinks(flatMat()), litMat = shrinks(new THREE.MeshBasicMaterial
 /** Tags everything added since the last call. */
 function tag(b, north, height) { for (let i = b.tagged ?? 0; i < b.part.length; i++) { b.part[i] = north; b.mat[i] = height; } b.tagged = b.part.length; }
 
+/** Standing water: dark, still and shinier than the road, with a pale edge so you can find it. */
+export function puddles(list, scene) {
+  const tex = canvasTex(256, 256, g => {
+    g.translate(128, 128); g.beginPath();
+    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = 98 + Math.sin(a * 3 + 1) * 11 + Math.sin(a * 5) * 7; g.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.82); }
+    g.fillStyle = 'rgba(58,86,116,.85)'; g.fill(); g.strokeStyle = 'rgba(150,180,205,.5)'; g.lineWidth = 3; g.stroke();
+  });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1 }), geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  list.forEach((p, i) => { mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, 0.011, p.z), q.setFromAxisAngle(up, i * 1.9), new THREE.Vector3(p.r * 1.25, 1, p.r * 1.25))); });
+  mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh);
+}
+
 /** Flat patches lying on the road, joined into one mesh. */
 class Flat {
   constructor() { this.b = new Builder(); this.uv = []; }
@@ -44,7 +57,7 @@ export class CityView {
   constructor(scene, city) {
     this.scene = scene; this.city = city; this.time = 0;
     this.daily = new THREE.Group(); scene.add(this.daily);
-    this.ground(); this.buildings(); this.props(); this.neon(); this.rain();
+    this.ground(); this.buildings(); this.props(); this.neon(); this.rain(); puddles(city.puddles, scene);
   }
 
   ground() {

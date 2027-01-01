@@ -126,7 +126,14 @@ test('Chain Reaction can set off a crowd but always ends', () => {
   assert.ok(booms > 0 && booms <= 200, `${booms}`);
   const e = day(['fireRounds', 'chainReaction']), a = put(e, 'walker', 6), b = put(e, 'walker', 7.5); ignite(e, a);
   hurtZombie(e, a, { dmg: 999, dx: 1, dz: 0 }); run(e, 0.4);
-  assert.ok(e.horde.burn[b] > 0 || e.horde.state[b] !== ALIVE);
+  assert.ok(hp(e, b) < 70);
+  let caught = 0;
+  const f = day(['fireRounds', 'chainReaction']);
+  for (let n = 0; n < 200; n++) {
+    const mid = put(f, 'walker', 6), all = [1, 1.4, 1.8, 2.2].map(x => put(f, 'giant', 6 + x)); ignite(f, mid); hurtZombie(f, mid, { dmg: 999, dx: 1, dz: 0 }); run(f, 0.2);
+    const lit = all.map(i => f.horde.burn[i] > 0); assert.ok(!lit[1] && !lit[2] && !lit[3], 'a blast lights only the nearest'); caught += lit[0]; for (const i of all) f.horde.state[i] = 0; f.alive = 0;
+  }
+  assert.ok(caught > 70 && caught < 130, `${caught} of 200: each link is a coin toss, so a chain runs out`);
   assert.equal(e.hero.hp, e.hero.maxHp, 'your own chain never hurts you');
 });
 

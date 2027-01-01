@@ -1,4 +1,5 @@
 // Only loaded with ?debug=1: speed test, long-play graph and test hooks. Never touches a normal game.
+import { giveGun } from './rules/guns.js';
 import { ALIVE } from './rules/horde.js';
 import { QUALITY } from './render/quality.js';
 
@@ -16,7 +17,7 @@ export class Debug {
   }
   get day() { return this.game.day; }
 
-  start() { this.game.startSound(); this.results = []; this.game.keepDay(); this.game.newDay(); this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
+  start() { this.game.startSound(); this.results = []; this.game.keepDay(); this.game.newDay(); giveGun(this.day, 'shotgun'); this.day.guns[1].spare = 1e6; this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
 
   /** Walks a loop and shoots the nearest zombie, so every test is comparable. */
   autoplay() {

@@ -62,7 +62,7 @@ export class View {
       if (e.type === 'bombed') { for (const [x, z] of [[0, 0], [-5, -4], [6, -3], [-3, 3], [4, 4]]) this.fx.boom(day.hero.x + x, day.hero.z + z); this.shake = 1; }
     }
     const hero = seenHero(day);
-    this.hero.update(day, hero, simDt); this.horde.update(day); this.fx.update(simDt); this.city.update(dt, hero.x, hero.z); this.escape.update(day, dt);
+    this.hero.update(day, hero, simDt); this.horde.update(day); this.fx.update(simDt); this.fx.fires(day, simDt); this.city.update(dt, hero.x, hero.z); this.escape.update(day, dt);
     day.barrels.forEach((b, i) => { this.barrels[i].visible = !b.gone; });
     const g = this.goal(day, hero), k = 1 - Math.exp(-5 * dt);
     this.at.x += (g.x - this.at.x) * k; this.at.z += (g.z - this.at.z) * k;

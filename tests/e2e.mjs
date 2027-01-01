@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Four parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days` or `escape`. No name runs all, one after the other
-const PART = process.argv[2], PORT = { cards: 9151, days: 9152, escape: 9153 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Five parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days`, `escape` or `guns`. No name runs all, one after the other
+const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -75,6 +75,8 @@ async function play(page, { check }) {
   s = await state();
   check('carrying on adds no lost time', s.mode === 'play' && s.t - before.t < 0.8, JSON.stringify([before.t, s.t]));
 
+  await page.evaluate(() => { const { day } = window.debug; day.guns[1] = { id: 'shotgun', ammo: 6, spare: 24, reloading: 0 }; });
+  await page.waitForTimeout(150);
   await page.tap('#gunBtn');
   await page.waitForTimeout(200);
   check('one tap swaps the gun', (await state()).gun === 'shotgun');
@@ -238,6 +240,68 @@ async function getOut(page, { check }) {
   check('the next day starts back in the streets', await page.evaluate((n) => window.debug.day.dayNo === n + 1 && !window.debug.day.roof && window.debug.day.parts === 0, day));
 }
 
+// Open a crate, swap, run dry, see the card effects, and start with an unlocked gun
+async function guns(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  await page.evaluate(() => { const g = window.debug; g.begin(); g.day.target = 0; g.day.xp = -1e9; g.day.hero.hp = 1e6; });
+  const go = (dx) => page.evaluate((off) => { const { day, view } = window.debug, c = day.crates.find((o) => !o.open); Object.assign(day.hero, { x: c.x + off, px: c.x + off, z: c.z, pz: c.z, vx: 0, vz: 0 }); view.at.x = c.x; view.at.z = c.z; }, dx);
+  await go(-2.5); await page.waitForTimeout(500);
+  await shot(page, 'crate');
+  check('with one gun there is nothing to swap to', (await page.textContent('#gunOther')) === '');
+  await go(-1); await page.waitForTimeout(350);
+  const gun = await page.evaluate(() => window.debug.day.guns[1]?.id);
+  check('a crate puts its gun in your hands and says so', Boolean(gun) && / bullets$/.test(await page.textContent('#note')) && (await page.textContent('#gunOther')) === 'Swap to Pistol', `${gun} ${await page.textContent('#note')}`);
+  await shot(page, 'found-gun');
+  await page.tap('#gunBtn'); await page.waitForTimeout(150);
+  check('swapping back keeps the found gun', await page.evaluate(() => window.debug.day.gunIx === 0 && window.debug.day.guns.length === 2));
+  // A crowd, and every effect at once
+  await page.evaluate(() => {
+    const { day } = window.debug, { hero, horde: h } = day;
+    Object.assign(hero, { x: -68, px: -68, z: 27, pz: 27 }); Object.assign(day.stats, { shock: 0.5, fire: 0.3, chain: 1, oil: 1, bounce: 2, conduct: 1 });
+    day.target = 60;
+    for (let n = 0; n < 14; n++) day.oil.push({ x: -67 + n * 0.9, z: 24.5 + Math.sin(n) * 0.5, t: 20, lit: n > 6 ? 4 : 0 });
+    window.place = () => { let n = 0; for (let i = 0; i < h.cap && n < 24; i++) if (h.state[i] === 1) { h.x[i] = h.px[i] = -62 + (n % 6) * 1.2; h.z[i] = h.pz[i] = 24 + Math.floor(n / 6) * 1.3; h.burn[i] = n % 4 ? 0 : 4; n++; } return n; };
+  });
+  await page.waitForTimeout(4000);
+  const cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  await page.evaluate(() => { window.debug.day.oil.forEach((o, n) => { o.t = 20; o.lit = n > 6 ? 4 : 0; }); window.place(); });
+  await touch('touchStart', [{ x: 720, y: 280, id: 1 }]); await touch('touchMove', [{ x: 770, y: 275, id: 1 }]);
+  await page.waitForTimeout(700);
+  await shot(page, 'effects');
+  await page.waitForTimeout(600);
+  await shot(page, 'effects-later');
+  check('fire, oil and chains kill the crowd', await page.evaluate(() => window.debug.day.kills > 5), String(await page.evaluate(() => window.debug.day.kills)));
+  // Run the found gun dry
+  await page.evaluate(() => { const { day } = window.debug; day.gunIx = 1; day.guns[1].ammo = 1; day.guns[1].spare = 0; day.guns[1].reloading = 0; });
+  await page.waitForFunction(() => window.debug.day.guns.length === 1, null, { timeout: 5000 });
+  await page.waitForTimeout(150);
+  check('an empty found gun is dropped and the pistol is back', (await page.textContent('#gunName')) === 'Pistol' && / empty$/.test(await page.textContent('#note')));
+  await page.evaluate(() => { const { day } = window.debug; day.bursts.heavyGun = 30; });
+  await page.waitForTimeout(500);
+  await shot(page, 'burst-gun');
+  check('a burst gun shows its name and no bullet count', (await page.textContent('#gunName')) === 'Heavy Machine Gun' && (await page.textContent('#gunAmmo')) === '');
+  await touch('touchEnd', []);
+  await page.evaluate(() => { const { day } = window.debug; day.gunKills = { revolver: 150, smg: 92 }; day.hero.hp = 1; day.stats.leech = 0; day.target = 200; });
+  await page.locator('#dead').waitFor({ timeout: 30000 });
+  check('the night says a gun is unlocked', (await page.textContent('#nightGold')).includes('You can now start with the Revolver'));
+  await shot(page, 'night-gun');
+  await page.waitForTimeout(450);
+  await page.tap('#homeBtn');
+  const inside = await page.evaluate(() => [...document.querySelectorAll('#guns button, #play')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.height >= 44 && e.scrollWidth <= e.clientWidth; }));
+  check('five guns to pick from, all on screen', inside && (await page.locator('#guns button').count()) === 5);
+  await page.tap('[data-gun=rifle]');
+  check('a locked gun says how to unlock it', (await page.textContent('#menuText')).includes('150 kills with a Hunting rifle'));
+  await page.evaluate(() => { window.debug.debug.show(false); });
+  await shot(page, 'morning-locked');
+  await page.tap('[data-gun=revolver]');
+  await page.evaluate(() => { window.debug.debug.show(false); });
+  await shot(page, 'morning-guns');
+  await page.tap('#play'); await page.waitForTimeout(300);
+  check('the day starts with the gun you chose', (await page.textContent('#gunName')) === 'Revolver');
+}
+
 const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
 
 await runPhoneCheck({
@@ -255,5 +319,5 @@ await runPhoneCheck({
       await page.locator('#dead').waitFor({ timeout: 30000 });
     } },
   ],
-  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); },
+  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); if (!PART || PART === 'guns') await guns(page, ctx); },
 });
