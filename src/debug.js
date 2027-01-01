@@ -23,7 +23,7 @@ export class Debug {
     const { hero, horde: h, t } = this.day;
     let best = 1e9, aim = hero.aim;
     for (let i = 0; i < h.cap; i++) if (h.state[i] === ALIVE) { const d = Math.hypot(h.x[i] - hero.x, h.z[i] - hero.z); if (d < best) { best = d; aim = Math.atan2(h.x[i] - hero.x, h.z[i] - hero.z); } }
-    const tx = Math.sin(t * 0.5) * 12 - hero.x, tz = Math.cos(t * 0.8) * 1.6 + 0.6 - hero.z, l = Math.max(1, Math.hypot(tx, tz));
+    const { start } = this.day.city, tx = start.x + 8 + Math.sin(t * 0.5) * 12 - hero.x, tz = start.z + Math.cos(t * 0.8) * 1.6 - hero.z, l = Math.max(1, Math.hypot(tx, tz));
     return { mx: tx / l, mz: tz / l, aim, fire: best < 14, sprint: false, swap: Math.floor(t / 3) !== Math.floor((t - 1 / 60) / 3) };
   }
 

@@ -27,7 +27,7 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0 }) {
   const h = day.horde;
   if (h.state[i] !== ALIVE) return false;
   const kind = KINDS[h.kind[i]], { steady } = ZOMBIES[kind];
-  h.hp[i] -= dmg; h.flash[i] = 1; h.stun[i] = Math.max(h.stun[i], 0.16 * steady);
+  h.hp[i] -= dmg; h.flash[i] = 1; h.hunt[i] = 1e9; h.stun[i] = Math.max(h.stun[i], 0.16 * steady);
   h.kx[i] += dx * knock * steady; h.kz[i] += dz * knock * steady;
   if (h.hp[i] > 0) { day.events.push({ type: 'hit', x: h.x[i], z: h.z[i], dx, dz }); return false; }
   const up = lift * steady;

@@ -4,7 +4,7 @@ import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie, ALIVE } from '../src/rules/horde.js';
 import { hurtZombie, assistAim } from '../src/rules/combat.js';
 import { GUNS } from '../src/data/guns.js';
-import { STREET } from '../src/data/street.js';
+import { STREET } from './fixtures/street.js';
 
 const EAST = Math.PI / 2;
 const open = { ...STREET, circles: [], barrels: [] };

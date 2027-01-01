@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { createDay, stepDay, advance, takeEvents, seenHero, seenZombie, STEP } from '../src/rules/day.js';
 import { pickCard } from '../src/rules/cards.js';
 import { putZombie, spawnZombie, ALIVE } from '../src/rules/horde.js';
-import { STREET } from '../src/data/street.js';
+import { STREET } from './fixtures/street.js';
 
 const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false };
 const input = over => ({ ...still, ...over });
@@ -63,7 +63,7 @@ test('firing always wins over sprinting: the gun fires, the aim holds and no sta
 test('the hero and the horde glide evenly on screen even when frames are uneven', () => {
   const d = quiet(createDay({ seed: 1, city: { ...STREET, circles: [], barrels: [] } }));
   d.hero.x = -40;
-  const z = putZombie(d, 'walker', 40, d.hero.z), times = [17, 17, 22, 17, 25, 20, 8.33, 8.33], seen = [[], []];
+  const z = putZombie(d, 'walker', 14, d.hero.z), times = [17, 17, 22, 17, 25, 20, 8.33, 8.33], seen = [[], []];
   let last = null;
   for (let i = 0; i < 200; i++) {
     const ms = times[i % times.length];
@@ -128,11 +128,15 @@ test('200 zombies chasing a still hero never overlap the hero or a wall', () => 
 
 test('zombies arrive out of view, or from an alley', () => {
   const d = quiet(newDay()), h = d.horde;
+  let missed = 0;
   for (let n = 0; n < 300; n++) {
     const i = spawnZombie(d);
+    // No room found this time: the next step tries again
+    if (i < 0) { missed++; continue; }
     const alley = STREET.doors.some(o => Math.hypot(o.x - h.x[i], o.z - h.z[i]) < 3);
     assert.ok(alley || Math.abs(h.x[i] - d.hero.x) >= 16.5, `${h.x[i]}`);
   }
+  assert.ok(missed < 15, `${missed} missed`);
 });
 
 test('the hero cannot leave the street or walk through wrecks', () => {

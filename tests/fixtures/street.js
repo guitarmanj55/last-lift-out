@@ -1,4 +1,4 @@
-// The Part A test street. Task 9 of the plan replaces it with Downtown.
+// A plain test street for the rules tests: simpler than Downtown, so each test sees only what it sets up.
 const ALLEYS = [-44, -15, 14, 43], HALF_ALLEY = 1.7, FRONT = -8.9;
 const edges = [-80, ...ALLEYS.flatMap(a => [a - HALF_ALLEY, a + HALF_ALLEY]), 80];
 const rects = [];
@@ -21,8 +21,8 @@ export const STREET = {
     ...BINS.flatMap(b => [-0.55, 0.55].map(o => ({ x: b.x + o, z: b.z, r: 0.65 }))),
     ...LAMPS.map(l => ({ x: l.x, z: l.z, r: 0.3 })),
   ],
-  // Zombies may appear at a door even when it is on screen; they walk to its exit first
-  doors: ALLEYS.map(x => ({ x, z: -14, exit: { x, z: -7 } })),
+  // Zombies may appear in an alley even when it is on screen
+  doors: ALLEYS.map(x => ({ x, z: -14 })),
   barrels: [[-33, -1], [-20, 5.5], [-14, -5], [-3, -1.5], [4, 5.6], [15, 1.2], [19, -5.6], [30, -1], [43, 4], [-47, -3]].map(([x, z]) => ({ x, z })),
   horde: t => Math.min(200, 40 + Math.floor(t / 30) * 40),
   scene: { alleys: ALLEYS, halfAlley: HALF_ALLEY, front: FRONT, cars: CARS, bins: BINS, lamps: LAMPS, end: 58 },

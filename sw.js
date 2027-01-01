@@ -15,7 +15,7 @@ var SHELL = [
   "src/audio.js",
   "src/data/cards.js",
   "src/data/guns.js",
-  "src/data/street.js",
+  "src/data/downtown.js",
   "src/data/zombies.js",
   "src/debug.js",
   "src/main.js",

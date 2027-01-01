@@ -6,7 +6,7 @@ import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie } from '../src/rules/horde.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
 import { GUNS } from '../src/data/guns.js';
-import { STREET } from '../src/data/street.js';
+import { STREET } from './fixtures/street.js';
 
 const open = { ...STREET, circles: [], barrels: [] };
 const newDay = (over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: open, enabled: ALL_CARDS, ...over }); d.target = 0; return d; };

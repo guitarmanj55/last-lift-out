@@ -15,8 +15,8 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x05070c);
     this.camera = new THREE.PerspectiveCamera(41, 2, 1, 90);
-    const moon = new THREE.DirectionalLight(0x7f9fd8, 0.55); moon.position.set(-6, 14, 8);
-    this.scene.add(new THREE.HemisphereLight(0x5b78a8, 0x1a1c24, 0.95), moon);
+    const moon = new THREE.DirectionalLight(0x8fabdd, 1.15); moon.position.set(-6, 14, 8);
+    this.scene.add(new THREE.HemisphereLight(0x7b93bd, 0x23262f, 1.9), moon);
     this.hero = new HeroView(this.scene); this.fx = new Fx(this.scene);
     this.at = { x: 0, z: 0 }; this.shake = 0; this.time = 0; this.barrels = [];
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2); this.point = new THREE.Vector3(); this.ndc = new THREE.Vector2();
@@ -34,6 +34,7 @@ export class View {
 
   setDay(day) {
     this.city ||= new CityView(this.scene, day.city);
+    this.city.setDay(day);
     this.horde ||= new HordeView(this.scene, day.horde.cap);
     for (const b of this.barrels) this.scene.remove(b);
     if (!this.barrelGeo) {
@@ -47,7 +48,7 @@ export class View {
   }
 
   goal({ city: { bounds: b } }, hero) {
-    return { x: clamp(hero.x + Math.sin(hero.aim) * 2.2, b.x0 + 9, b.x1 - 9), z: clamp(hero.z + Math.cos(hero.aim) * 1.1, -4.5, 5) };
+    return { x: clamp(hero.x + Math.sin(hero.aim) * 2.2, b.x0 + 11, b.x1 - 11), z: clamp(hero.z + Math.cos(hero.aim) * 1.1, b.z0 + 7, b.z1 - 3.5) };
   }
 
   /** dt is real time for the camera and rain; simDt slows with the game. */

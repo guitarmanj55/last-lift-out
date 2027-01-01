@@ -1,6 +1,6 @@
 // Wiring: the loop, screens and pausing.
 import { Sound } from './audio.js';
-import { STREET } from './data/street.js';
+import { DOWNTOWN } from './data/downtown.js';
 import { View } from './render/view.js';
 import { skipCard } from './rules/cards.js';
 import { advance, createDay, takeEvents } from './rules/day.js';
@@ -24,7 +24,7 @@ try { storage = localStorage; } catch { /* blocked: the game still plays, and sa
 const save = openSave(storage);
 
 /** What a day needs from the save. */
-const given = () => { const { yesterday } = save.data.city.downtown; return { city: STREET, gold: save.data.gold, yesterday }; };
+const given = () => { const { yesterday } = save.data.city.downtown; return { city: DOWNTOWN, gold: save.data.gold, yesterday }; };
 
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),

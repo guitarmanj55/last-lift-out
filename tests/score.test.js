@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_CARDS, cardById } from '../src/data/cards.js';
-import { STREET } from '../src/data/street.js';
+import { STREET } from './fixtures/street.js';
 import { pickCard, redraw, refreshStats } from '../src/rules/cards.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';

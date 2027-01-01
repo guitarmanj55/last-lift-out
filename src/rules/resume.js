@@ -1,7 +1,7 @@
 // A day in progress as plain data, so it can be carried on after the phone closes the game.
 import { cardById } from '../data/cards.js';
 import { refreshStats } from './cards.js';
-import { createDay } from './day.js';
+import { createDay, findWays } from './day.js';
 import { ALIVE, placeOldBody, spawnZombie } from './horde.js';
 import { makeRng } from './rng.js';
 
@@ -30,12 +30,12 @@ export function restoreDay(snap, given) {
   const day = createDay({ ...given, seed: s.seed, dayNo: s.dayNo, gun: s.startGun, body: null }), { hero } = day;
   Object.assign(day, copyOf(s, COPY)); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
   s.barrels.forEach((b, i) => { if (day.barrels[i]) Object.assign(day.barrels[i], b); });
-  refreshStats(day);
+  refreshStats(day); findWays(day);
   // The new horde has its own dice, so the cards still to come are the same as before
   day.rng = makeRng(s.rng ^ 0x5bd1e995);
   if (s.oldBody) placeOldBody(day, s.oldBody, AWAY);
   const size = day.city.horde(day.t);
-  while (day.alive < size && spawnZombie(day, false) >= 0);
+  for (let n = 0; n < size * 3 && day.alive < size; n++) spawnZombie(day, false);
   day.rng = makeRng(0); day.rng.state = s.rng >>> 0;
   return day;
 }

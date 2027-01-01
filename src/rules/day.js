@@ -2,22 +2,24 @@
 import { GUNS } from '../data/guns.js';
 import { READY } from '../data/cards.js';
 import { nextChoice, refreshStats, stepBursts } from './cards.js';
-import { pushOut } from './city.js';
+import { layOut, makeGrid, pathField, pushOut } from './city.js';
 import { assistAim, hurtHero, stepBarrels, stepGuns, swapGun } from './combat.js';
 import { ALIVE, HERO_R, makeHorde, placeOldBody, spawnZombie, stepHorde } from './horde.js';
 import { makeRng } from './rng.js';
 
 export const STEP = 1 / 60;
 const turnBy = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const MAX_STEPS = 4, WALK = 5, SPRINT = 7.5, DRAIN = 25, RECOVER = 15, WINDED = 25, SPAWN_RATE = 14, BODY_AWAY = 25;
+const MAX_STEPS = 4, WALK = 5, SPRINT = 7.5, DRAIN = 25, RECOVER = 15, WINDED = 25, SPAWN_RATE = 14, BODY_AWAY = 25, FIELD_EVERY = 15;
 
-export function createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', enabled = READY, yesterday = null, body = yesterday?.fellAt }) {
+export function createDay({ seed, dayNo = 1, city: streets, gold = {}, gun = 'pistol', enabled = READY, yesterday = null, body = yesterday?.fellAt }) {
+  // The day's wrecks and crates have their own dice, so they can be laid out again from the seed alone
+  const city = layOut(streets, makeRng(seed ^ 0x2c1b3c6d));
   const day = {
     seed, dayNo, city, rng: makeRng(seed), t: 0, spare: 0, phase: 'play', kills: 0, alive: 0,
     target: null, // a number here overrides the city's own horde size
     points: 0, parts: 0, roof: false, escaped: false, gained: [],
     yesterday, oldBody: -1, // only to bring back the body, and one of its cards
-    spawnBank: 0, events: [],
+    spawnBank: 0, events: [], tick: 0, grid: makeGrid(city), field: null,
     gold: { ...gold }, today: {}, bursts: {}, enabled, startGun: gun,
     level: 1, xp: 0, choices: [], offer: null, offers: 0, goldDry: 0, redrawsUsed: 0,
     hero: { x: city.start.x, z: city.start.z, px: city.start.x, pz: city.start.z, pAim: Math.PI / 2, vx: 0, vz: 0, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, winded: false, sprinting: false, aim: Math.PI / 2, cool: 0, quiet: 0 },
@@ -27,9 +29,13 @@ export function createDay({ seed, dayNo = 1, city, gold = {}, gun = 'pistol', en
   };
   refreshStats(day);
   day.hero.hp = day.hero.maxHp; day.hero.stamina = day.hero.maxStamina;
+  findWays(day);
   if (body) placeOldBody(day, body, BODY_AWAY);
   return day;
 }
+
+/** Works out the way to the hero from everywhere. */
+export const findWays = day => { day.field = pathField(day.grid, day.hero.x, day.hero.z, day.field); };
 
 /** Runs whole steps for `seconds` of real time. One-tap inputs are used by the first step that runs. */
 export function advance(day, input, seconds) {
@@ -57,7 +63,8 @@ export const takeEvents = day => day.events.splice(0);
 export function stepDay(day, input, dt) {
   if (day.phase !== 'play') return;
   const { hero, horde } = day;
-  day.t += dt;
+  day.t += dt; day.tick++;
+  if (day.tick % FIELD_EVERY === 0) findWays(day);
   hero.px = hero.x; hero.pz = hero.z; hero.pAim = hero.aim; horde.px.set(horde.x); horde.pz.set(horde.z);
   stepBursts(day, dt);
   if (day.stats.heal) hero.hp = Math.min(hero.maxHp, hero.hp + day.stats.heal * dt);

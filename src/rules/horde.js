@@ -1,15 +1,15 @@
 // The horde as flat arrays: spawning, steering, crowding, bites and falling bodies.
 import { KINDS, ZOMBIES } from '../data/zombies.js';
-import { BARREL_R, keepInside, outOfCircle } from './city.js';
+import { BARREL_R, clearWay, inView, keepInside, nextStep, outOfCircle, walkable } from './city.js';
 
 export const FREE = 0, ALIVE = 1, DEAD = 2;
 export const CAP = 460, HERO_R = 0.38;
-const CELL = 1.2, CORPSES = 140, OUT_OF_VIEW = 17;
-// px, pz: where it stood one step ago
-const FIELDS = ['px', 'pz', 'x', 'y', 'z', 'vy', 'kx', 'kz', 'yaw', 'hp', 'speed', 'size', 'phase', 'gait', 'lean', 'stun', 'atk', 't', 'flash', 'fall', 'fallTo', 'fallX', 'fallZ', 'seed'];
+const CELL = 1.2, CORPSES = 140, SIGHT = 15, LOST = 62, ALWAYS = 1e9;
+// px, pz: where it stood one step ago. hunt: seconds it keeps coming for you. see: nothing stands between you
+const FIELDS = ['px', 'pz', 'x', 'y', 'z', 'vy', 'kx', 'kz', 'yaw', 'hp', 'speed', 'size', 'phase', 'gait', 'lean', 'stun', 'atk', 't', 'flash', 'fall', 'fallTo', 'fallX', 'fallZ', 'seed', 'hunt', 'see'];
 
 export function makeHorde(city) {
-  const { x0, x1, z0, z1 } = city.bounds, h = { cap: CAP, state: new Uint8Array(CAP), kind: new Uint8Array(CAP), via: new Int8Array(CAP), corpses: 0 };
+  const { x0, x1, z0, z1 } = city.bounds, h = { cap: CAP, state: new Uint8Array(CAP), kind: new Uint8Array(CAP), corpses: 0 };
   for (const f of FIELDS) h[f] = new Float32Array(CAP);
   h.gw = Math.ceil((x1 - x0) / CELL) + 3; h.gd = Math.ceil((z1 - z0) / CELL) + 3;
   h.ox = x0 - CELL; h.oz = z0 - CELL;
@@ -27,11 +27,11 @@ function freeSlot(h) {
 }
 
 /** Places one zombie. Returns its slot, or -1 if every slot is alive. */
-export function putZombie(day, kindName, x, z, via = -1) {
+export function putZombie(day, kindName, x, z) {
   const h = day.horde, i = freeSlot(h), k = ZOMBIES[kindName], { rng } = day;
   if (i < 0) return -1;
   for (const f of FIELDS) h[f][i] = 0;
-  h.state[i] = ALIVE; h.kind[i] = KINDS.indexOf(kindName); h.via[i] = via;
+  h.state[i] = ALIVE; h.kind[i] = KINDS.indexOf(kindName); h.hunt[i] = ALWAYS;
   h.x[i] = h.px[i] = x; h.z[i] = h.pz[i] = z; h.hp[i] = k.hp; h.speed[i] = rng.range(...k.speed); h.size[i] = rng.range(...k.size);
   h.phase[i] = rng.range(0, 60); h.seed[i] = rng.range(0, 60); h.yaw[i] = rng.range(-3, 3);
   day.alive++;
@@ -46,25 +46,31 @@ export function placeOldBody(day, near, least) {
     const a = toward + Math.ceil(n / 2) * (n % 2 ? 1 : -1) * 0.13, r = Math.max(away, least + 0.5), at = { x: hero.x + Math.sin(a) * r, z: hero.z + Math.cos(a) * r };
     for (const c of city.circles) outOfCircle(at, c, c.r + 0.4);
     keepInside(city, at, 0.4);
-    if (Math.hypot(at.x - hero.x, at.z - hero.z) < least) continue;
+    if (Math.hypot(at.x - hero.x, at.z - hero.z) < least || !walkable(city, at.x, at.z, 0.3) || day.field.at(at.x, at.z) === 65535) continue;
     day.oldBody = putZombie(day, 'old', at.x, at.z);
     return;
   }
 }
 
+/** Brings one zombie in: from a dark gap if `doors`, or from somewhere near that you can't see. Returns -1 if no place was found. */
 export function spawnZombie(day, doors = true) {
-  const { rng, city, hero } = day, roll = rng.next(), kind = roll < 0.03 ? 'giant' : roll < 0.24 ? 'runner' : 'walker';
-  const near = city.doors.map((d, i) => ({ ...d, i })).filter(d => Math.abs(d.x - hero.x) < 34 && Math.hypot(d.x - hero.x, d.z - hero.z) > 7);
-  if (doors && near.length && rng.next() < 0.3) { const d = rng.pick(near); return putZombie(day, kind, d.x + rng.range(-1, 1), d.z + rng.range(-2, 2), d.i); }
-  const { x0, x1 } = city.bounds;
-  let side = rng.next() < 0.5 ? -1 : 1;
-  if (hero.x + side * (OUT_OF_VIEW + 2) < x0 || hero.x + side * (OUT_OF_VIEW + 2) > x1) side = -side;
-  const x = Math.min(x1 - 0.5, Math.max(x0 + 0.5, hero.x + side * rng.range(OUT_OF_VIEW, OUT_OF_VIEW + 11)));
-  return putZombie(day, kind, x, rng.range(-8, 8));
+  const { rng, city, hero, field } = day, roll = rng.next(), kind = roll < 0.03 ? 'giant' : roll < 0.24 ? 'runner' : 'walker';
+  const unaware = city.wander && rng.next() < city.wander(day.t);
+  const put = (x, z) => { const i = putZombie(day, kind, x, z); if (i >= 0 && unaware) day.horde.hunt[i] = 0; return i; };
+  if (doors && rng.next() < 0.3) {
+    const near = city.doors.filter(d => { const away = Math.hypot(d.x - hero.x, d.z - hero.z); return away > 10 && away < 34; });
+    if (near.length) { const d = rng.pick(near), x = d.x + rng.range(-1, 1), z = d.z + rng.range(-1.5, 1.5); if (walkable(city, x, z, 0.35)) return put(x, z); }
+  }
+  for (let n = 0; n < 40; n++) {
+    const x = hero.x + rng.range(-36, 36), z = hero.z + rng.range(-36, 30);
+    if (inView(hero, x, z) || Math.hypot(x - hero.x, z - hero.z) < 11 || !walkable(city, x, z, 0.5) || field.at(x, z) > LOST - 8) continue;
+    return put(x, z);
+  }
+  return -1;
 }
 
 const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-const p = { x: 0, z: 0 };
+const p = { x: 0, z: 0 }, next = { x: 0, z: 0 };
 
 export function stepHorde(day, dt, onBite) {
   const h = day.horde, { x, z, state } = h, { hero, city } = day, drag = Math.exp(-7 * dt);
@@ -96,20 +102,26 @@ function slideOff(c, r, dt) {
 }
 
 function walk(day, i, dt, onBite) {
-  const h = day.horde, { hero, city } = day, kind = ZOMBIES[KINDS[h.kind[i]]];
-  let goalX = hero.x, goalZ = hero.z;
-  if (h.via[i] >= 0) {
-    const { exit } = city.doors[h.via[i]];
-    if (Math.hypot(exit.x - h.x[i], exit.z - h.z[i]) < 1.2) h.via[i] = -1; else { goalX = exit.x; goalZ = exit.z; }
+  const h = day.horde, { hero } = day, kind = ZOMBIES[KINDS[h.kind[i]]];
+  let goalX = hero.x, goalZ = hero.z, pace = 1;
+  const away = Math.hypot(hero.x - h.x[i], hero.z - h.z[i]);
+  // Looking and losing track are checked a few times a second, not every step
+  if ((day.tick + i) % 15 === 0) {
+    h.see[i] = away < SIGHT && clearWay(day.grid, h.x[i], h.z[i], hero.x, hero.z) ? 1 : 0;
+    if (h.see[i]) h.hunt[i] = Math.max(h.hunt[i], 8);
+    if (h.kind[i] !== 3 && !inView(hero, h.x[i], h.z[i]) && day.field.at(h.x[i], h.z[i]) > LOST) { h.state[i] = FREE; day.alive--; return; }
   }
+  h.hunt[i] -= dt;
+  if (h.hunt[i] <= 0) { const a = h.seed[i] + Math.sin(h.t[i] * 0.13 + h.seed[i]) * 2.5; goalX = h.x[i] + Math.sin(a) * 9; goalZ = h.z[i] + Math.cos(a) * 9; pace = 0.35; }
+  else if (!h.see[i] && nextStep(day.field, h.x[i], h.z[i], next)) { goalX = next.x; goalZ = next.z; }
   let dx = goalX - h.x[i], dz = goalZ - h.z[i];
-  const d = Math.hypot(dx, dz) || 1, near = Math.hypot(hero.x - h.x[i], hero.z - h.z[i]);
+  const d = Math.hypot(dx, dz) || 1, near = away;
   dx /= d; dz /= d;
   // A loose wander far away, a straight line up close
   const w = Math.sin(h.t[i] * 0.9 + h.seed[i]) * Math.min(0.6, Math.max(0, (d - 2) / 8)), c = Math.cos(w), s = Math.sin(w);
   const wx = dx * c - dz * s, wz = dx * s + dz * c, reach = 0.72 + 0.35 * h.size[i];
   h.stun[i] -= dt; h.atk[i] -= dt;
-  const go = h.stun[i] > 0 || near < reach - 0.1 ? 0 : h.speed[i];
+  const go = h.stun[i] > 0 || near < reach - 0.1 ? 0 : h.speed[i] * pace;
   h.x[i] += (wx * go + h.kx[i]) * dt; h.z[i] += (wz * go + h.kz[i]) * dt;
   h.yaw[i] = turnTo(h.yaw[i], Math.atan2(wx, wz), Math.min(1, dt * 6));
   h.phase[i] += go * dt * kind.stride;
