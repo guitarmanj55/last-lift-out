@@ -146,6 +146,7 @@ export class Sound {
     }
   }
   pause(on) { if (this.ac) { if (on || !this.on) this.ac.suspend(); else this.ac.resume(); } }
+  doors() { this.burst(700, 0.5, 0.8, 75); this.say('thunder', 0.25, { rate: 1.6 }); }
   boom() { this.burst(1100, 1.1, 1, 85); }
   bite() { this.burst(420, 0.2, 0.4, 90); }
 }

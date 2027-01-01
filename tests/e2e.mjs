@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Six parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days`, `escape`, `guns` or `settings`. No name runs all, one after the other
-const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154, settings: 9156 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Seven parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days`, `escape`, `guns`, `settings` or `lift`. No name runs all, one after the other
+const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154, settings: 9156, lift: 9157 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -138,7 +138,7 @@ async function cards(page, { check }) {
   await page.goto(`${BASE}?debug=1`);
   await page.waitForFunction(() => window.debug?.day);
   await page.evaluate(() => window.debug.choice && document.getElementById('play').click());
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(1100);
   // A new gun: taken, in your hands, and kept through a sudden close
   await offer(['hairTrigger', 'shotgun', 'padding']);
   await page.waitForTimeout(450);
@@ -147,7 +147,7 @@ async function cards(page, { check }) {
   await page.waitForTimeout(200);
   check('a gun card puts that gun in your hands', (await page.textContent('#gunName')) === 'Shotgun' && (await page.textContent('#gunAmmo')) === '6');
   await page.goto(BASE);
-  check('the first screen counts your deck', (await page.textContent('#cardsFound')) === '11 of 55 in your deck', await page.textContent('#cardsFound'));
+  check('the first screen counts your deck', (await page.textContent('#cardsFound')) === '11 of 55', await page.textContent('#cardsFound'));
   await page.tap('#collectionBtn');
   check('the gold card survives a sudden close', (await page.getAttribute('[data-gold=thickSkin] .foot', 'aria-label')) === `Level ${before + 1} of 5`);
   await shot(page, 'collection');
@@ -308,7 +308,7 @@ async function guns(page, { check }) {
   await page.tap('#homeBtn');
   await page.evaluate(() => { window.debug.debug.show(false); });
   await shot(page, 'morning-full');
-  check('a full deck is counted', (await page.textContent('#cardsFound')) === '55 of 55 in your deck');
+  check('a full deck is counted', (await page.textContent('#cardsFound')) === '55 of 55');
   await page.tap('#collectionBtn'); await page.tap('#shelfTurn');
   check('all 43 plates fit their names', await page.evaluate(() => { const all = [...document.querySelectorAll('#shelf .tile')]; return all.length === 43 && all.every((e) => { const b = e.getBoundingClientRect(); return b.bottom <= innerHeight && b.right <= innerWidth && b.height >= 44 && e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1; }); }));
   await shot(page, 'other-cards-full');
@@ -333,7 +333,7 @@ async function settings(page, { check }) {
   check('and is still set after reopening', !again.sound && !again.shake && !again.blood && !again.shadows && again.swapped, JSON.stringify(again));
 
   // Swapped thumbs, and no sound at all while it is off
-  await page.tap('#play');
+  await page.tap('#play'); await page.locator('#pauseBtn').waitFor();
   await page.evaluate(() => { const { day } = window.debug; day.target = 0; day.xp = -1e9; });
   const cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   const from = await page.evaluate(() => window.debug.day.hero.x);
@@ -375,6 +375,49 @@ async function settings(page, { check }) {
   await shot(page, 'kinds');
 }
 
+// The lift doors, the records and starting again
+async function lift(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  await page.evaluate(() => window.debug.debug.show(false));
+  const now = () => page.evaluate(() => { const { save, mode, live } = window.debug; return { mode, live, day: save.data.dayNo, gold: Object.keys(save.data.gold).length, cards: save.data.cards.length, best: save.data.city.downtown.best, shake: save.data.settings.shake, kept: save.loadDay() !== null, doors: document.getElementById('menu').dataset.doors }; });
+  check('both pictures are there', await page.evaluate(async () => { const i = new Image(); i.src = 'art/horde.jpg'; await i.decode(); return i.width > 1000 && document.querySelector('.door img').naturalWidth > 300; }));
+  check('a fresh day 1 has nothing to start again from', !(await page.locator('#newGameBtn').isVisible()));
+  await shot(page, 'lift-first');
+  await page.evaluate(() => { const g = window.debug; g.save.setSetting('shake', false); g.save.addGold('thickSkin'); g.save.addCard('shotgun'); g.save.endDay({ score: 1245, t: 293, kills: 406 }); g.home(); g.debug.show(false); });
+  await shot(page, 'lift');
+  check('the doors, the gap and the panel all fit', await page.evaluate(() => { const box = s => document.querySelector(s).getBoundingClientRect(), k = box('.keys'); return box('.door.left').right < box('.door.right').left - 200 && k.bottom <= innerHeight && [...document.querySelectorAll('.keys button')].every((b) => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.bottom <= k.bottom && b.scrollWidth <= b.clientWidth; }) && box('#menuText').bottom < innerHeight; }));
+  await page.tap('#recordsBtn');
+  check('the records are behind their button', /1,245.*4:53.*406.*Not set yet/.test(await page.textContent('#recordList')));
+  await shot(page, 'records');
+  await page.tap('#recordsBack');
+  // Something takes over while the doors move: the day must wait, paused
+  await page.tap('#play');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const cut = await now(); await page.waitForTimeout(1000);
+  check('a call as the doors close leaves the day paused', cut.mode === 'paused' && (await now()).mode === 'paused' && (await now()).kept, JSON.stringify(cut));
+  await page.reload(); await page.waitForFunction(() => window.debug?.day);
+  await page.evaluate(() => window.debug.debug.show(false));
+  await page.evaluate(() => { const m = document.getElementById('menu'); window.seen = []; new MutationObserver(() => { window.seen.push(m.dataset.doors); }).observe(m, { attributes: true, attributeFilter: ['data-doors'] }); });
+  const t = await page.evaluate(() => window.debug.day.t);
+  await page.tap('#play'); await page.waitForTimeout(230); await shot(page, 'lift-shut');
+  await page.locator('#pauseBtn').waitFor({ timeout: 3000 });
+  check('Start slams the doors, then opens them on the street', (await page.evaluate(() => window.seen.join())) === 'shut,away' && await page.evaluate((t) => window.debug.day.t - t < 0.5, t));
+  await page.goto(`${BASE}?debug=1`); await page.waitForFunction(() => window.debug?.day);
+  await page.evaluate(() => window.debug.debug.show(false));
+  await page.tap('#newGameBtn'); await shot(page, 'new-game');
+  check('it says what you lose and keep', (await page.textContent('#askText')) === 'You go back to day 1 with the pistol and the first 10 cards. You lose 1 gold card, 1 other card and the day in progress. Your records and settings stay.', await page.textContent('#askText'));
+  await page.tap('#askNo');
+  const before = await now();
+  check('Cancel changes nothing', before.day === 2 && before.gold === 1 && before.kept && before.mode === 'menu', JSON.stringify(before));
+  await page.tap('#newGameBtn'); await page.tap('#askYes');
+  const after = await now();
+  check('New game goes back to day 1 and keeps records and settings', after.day === 1 && !after.gold && !after.cards && !after.kept && !after.live && after.best === 1245 && !after.shake && (await page.textContent('#play')) === 'Start day 1' && !(await page.locator('#newGameBtn').isVisible()), JSON.stringify(after));
+  await page.reload(); await page.waitForFunction(() => window.debug?.day);
+  check('and that is still so after reopening', (await now()).day === 1 && (await now()).gold === 0);
+}
+
 const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
 
 await runPhoneCheck({
@@ -383,6 +426,9 @@ await runPhoneCheck({
   port: PORT,
   orientations: ['landscape'], // upright it only asks you to turn the phone
   screens: [
+    { name: 'menu', open: async () => {} },
+    { name: 'records', open: async (page) => { await page.click('#recordsBtn'); }, overlay: '#records' },
+    { name: 'new game', path: '/?debug=1', overlay: '#ask', open: async (page) => { await page.evaluate(() => { const g = window.debug; g.save.addGold('thickSkin'); g.home(); }); await page.click('#newGameBtn'); } },
     { name: 'playing', open: start },
     { name: 'collection', open: async (page) => { await page.click('#collectionBtn'); }, overlay: '#collection' },
     { name: 'other cards', open: async (page) => { await page.click('#collectionBtn'); await page.click('#shelfTurn'); }, overlay: '#collection' },
@@ -396,5 +442,5 @@ await runPhoneCheck({
       await page.locator('#dead').waitFor({ timeout: 30000 });
     } },
   ],
-  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); if (!PART || PART === 'guns') await guns(page, ctx); if (!PART || PART === 'settings') await settings(page, ctx); },
+  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); if (!PART || PART === 'guns') await guns(page, ctx); if (!PART || PART === 'settings') await settings(page, ctx); if (!PART || PART === 'lift') await lift(page, ctx); },
 });

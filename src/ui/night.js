@@ -4,7 +4,7 @@ import { clock } from './hud.js';
 
 const $ = id => document.getElementById(id);
 export const count = n => n.toLocaleString('en-GB');
-const SHOW = { best: ['Best score', c => count(c.best)], longest: ['Longest day', c => clock(c.longest)], kills: ['Most kills', c => count(c.kills)], fastest: ['Fastest escape', c => clock(c.fastest)] };
+export const SHOW = { best: ['Best score', c => count(c.best)], longest: ['Longest day', c => clock(c.longest)], kills: ['Most kills', c => count(c.kills)], fastest: ['Fastest escape', c => clock(c.fastest)] };
 /** Lines such as "Longest day: 6:42". */
 export const recordLines = (city, keys = Object.keys(SHOW)) => keys.filter(k => city[k] > 0).map(k => `<li>${SHOW[k][0]}: <b>${SHOW[k][1](city)}</b></li>`).join('');
 

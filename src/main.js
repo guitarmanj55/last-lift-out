@@ -11,7 +11,8 @@ import { frameSeconds } from './timing.js';
 import { Choice } from './ui/choice.js';
 import { drawCollection, readTile, turnShelf } from './ui/collection.js';
 import { cardById } from './data/cards.js';
-import { drawMorning } from './ui/morning.js';
+import { Doors } from './ui/doors.js';
+import { drawMorning, drawRecords } from './ui/morning.js';
 import { drawNight } from './ui/night.js';
 import { drawHud, showNote } from './ui/hud.js';
 import { Controls } from './ui/input.js';
@@ -28,6 +29,8 @@ const save = openSave(storage);
 /** What a day needs from the save. */
 const given = () => { const { yesterday } = save.data.city.downtown; return { city: DOWNTOWN, gold: save.data.gold, deck: save.deck, yesterday }; };
 
+const doors = new Doors($('menu'), () => sound.doors());
+
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),
   save, sound, day: null, mode: 'menu', slow: 0, debug: null,
@@ -39,7 +42,12 @@ const game = {
     game.slow = 0; game.controls.release();
   },
   newDay() { game.setDay(createDay({ ...given(), seed: Date.now() >>> 0, dayNo: save.data.dayNo }), false); },
-  begin() { game.newDay(); game.live = true; game.setMode('play'); game.keepDay(); if (!game.day.choices.length) showNote('Find 4 lift parts'); },
+  /** Carries on, or starts the next day; enter shows it, straight away or as the lift doors open. */
+  begin(enter = go => go()) {
+    const fresh = !game.live;
+    if (fresh) { game.newDay(); game.live = true; game.keepDay(); }
+    enter(() => { game.setMode('play'); if (fresh && !game.day.choices.length) showNote('Find 4 lift parts'); });
+  },
   /** Keeps the day so far, in case the phone closes the game. */
   keepDay() { if (game.live && game.day.phase !== 'dead') save.saveDay(snapshotDay(game.day)); },
   /** The first screen, with any day still in progress ready to carry on. */
@@ -48,19 +56,20 @@ const game = {
     if (day) game.setDay(day, true); else { save.clearDay(); game.newDay(); }
     game.setMode('menu');
   },
-  /** menu, collection, settings, play, choice, paused or dead */
+  /** menu, records, collection, settings, play, choice, paused or dead */
   setMode(mode) {
     game.mode = mode;
-    for (const id of ['menu', 'collection', 'settings', 'choice', 'paused', 'dead']) $(id).hidden = id !== mode;
+    for (const id of ['menu', 'records', 'collection', 'settings', 'choice', 'paused', 'dead']) $(id).hidden = id !== mode;
     $('hud').hidden = mode !== 'play';
     if (mode !== 'play') game.controls.release();
     game.controls.active = mode === 'play';
+    if (mode === 'menu') doors.ajar(); else doors.stop();
     if (mode === 'menu') drawMorning(save, game.live ? { t: game.day.t, score: scoreOf(game.day) } : null);
     sound.pause(mode === 'paused');
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
   startSound() { sound.start(); },
-  pause() { game.keepDay(); if (game.mode === 'play') game.setMode('paused'); },
+  pause() { game.keepDay(); if (doors.stop() || game.mode === 'play') game.setMode('paused'); },
 };
 
 const choice = new Choice({
@@ -152,11 +161,14 @@ function loop(now) {
   if (game.mode === 'play' && day.phase === 'choice') { game.setMode('choice'); choice.open(day); }
 }
 
-$('play').onclick = () => { sound.start(); if (game.live) game.setMode('play'); else game.begin(); };
+$('play').onclick = () => { if (doors.moving) return; sound.start(); game.begin(go => doors.leave(go)); };
 $('again').onclick = () => { if (nightReady()) { sound.start(); game.begin(); } };
 $('homeBtn').onclick = () => { if (nightReady()) game.home(); };
 $('carryOn').onclick = () => { sound.start(); game.setMode('play'); };
 $('collectionBtn').onclick = () => { drawCollection(save.data.gold, save.deck); game.setMode('collection'); };
+$('recordsBtn').onclick = () => { drawRecords(save); game.setMode('records'); };
+$('recordsBack').onclick = () => game.setMode('menu');
+$('newGameBtn').onclick = () => settings.newGame(game.live);
 $('shelfTurn').onclick = turnShelf;
 $('shelf').onclick = e => { const id = e.target.closest('[data-tile]')?.dataset.tile; if (id) readTile(id); };
 $('collectionBack').onclick = () => game.setMode('menu');

@@ -110,6 +110,15 @@ export function openSave(storage) {
       data = clean({ dayNo: 1, gold: {} }); lastGood = null; status = 'fresh';
       return true;
     },
+    /** Back to day 1 with the first cards; records and settings stay. Returns false, changing nothing, if this phone won't keep it. */
+    newGame() {
+      if (locked) return false;
+      const before = data, city = Object.fromEntries(Object.entries(data.city).map(([k, c]) => [k, { ...c, yesterday: null }]));
+      data = { ...data, dayNo: 1, gold: {}, cards: [], city }; write();
+      if (status === 'blocked') { data = before; return false; }
+      save.clearDay();
+      return true;
+    },
     clearDay() { attempt(() => storage.removeItem(DAY)); },
     exportCode() {
       const bytes = new TextEncoder().encode(JSON.stringify(data)), body = btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');

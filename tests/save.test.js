@@ -156,3 +156,22 @@ test('a save from a newer version is never erased', () => {
   assert.equal(openSave(s).eraseAll(), false);
   assert.equal(s.m.get(MAIN), '{"version":99}');
 });
+
+test('a new game starts from day 1 and keeps records and settings', () => {
+  const s = filled(), save = openSave(s);
+  save.addCard('shotgun'); save.setSetting('shake', false); save.endDay({ score: 50, t: 90, kills: 3 }); save.saveDay({ dayNo: 2 });
+  assert.equal(save.newGame(), true);
+  for (const { data, deck, loadDay } of [save, openSave(s)]) {
+    assert.deepEqual([data.dayNo, data.gold, data.cards, deck.length, loadDay()], [1, {}, [], FIRST_DECK.length, null]);
+    assert.deepEqual([data.city.downtown.best, data.city.downtown.yesterday, data.settings.shake], [50, null, false]);
+  }
+});
+
+test('a new game that cannot be saved changes nothing', () => {
+  const s = filled(), save = openSave(s); save.saveDay({ t: 3 }); s.full = true;
+  assert.equal(save.newGame(), false);
+  assert.deepEqual([save.data.gold.thickSkin, save.loadDay()?.t], [2, 3]);
+  const newer = store({ [MAIN]: '{"version":99}' });
+  assert.equal(openSave(newer).newGame(), false);
+  assert.equal(newer.m.get(MAIN), '{"version":99}');
+});

@@ -41,13 +41,18 @@
   <div id="gunBox"><b id="gunName"></b><span id="gunAmmo"></span></div>
 </div>
 
-<div class="sheet" id="menu">
-  <div class="panel">
-    <div class="plate lead"><p>Last Lift Out</p><h1 id="menuDay">Day 1</h1><p class="foot" id="menuText"></p><p id="saveNote"></p></div>
-    <button type="button" class="plate dark" id="collectionBtn"><span class="head">Cards</span><span id="cardsFound"></span><span id="goldFound"></span><span class="foot">See them all</span></button>
-    <div class="plate dark" id="menuRecords"></div>
+<div id="menu" data-doors="ajar">
+  <div class="door left"><h1><img src="art/title.png" alt="Last Lift Out"></h1><p id="menuText"></p><p id="saveNote"></p></div>
+  <div class="door right">
+    <div class="keys">
+      <p id="menuDay"></p>
+      <button type="button" id="collectionBtn"><i></i>Cards<span id="cardsFound"></span></button>
+      <button type="button" id="recordsBtn"><i></i>Records</button>
+      <button type="button" id="newGameBtn"><i></i>New game</button>
+      <button type="button" class="settingsBtn"><i></i>Settings</button>
+      <button type="button" class="go" id="play">Start day 1</button>
+    </div>
   </div>
-  <div class="bottom"><p></p><button type="button" class="settingsBtn">Settings</button><button type="button" class="go" id="play">Start day 1</button></div>
 </div>
 <div class="over" id="paused" hidden><h1>Paused</h1><div class="row"><button type="button" class="go" id="carryOn">Carry on</button><button type="button" class="settingsBtn">Settings</button></div></div>
 <div class="sheet" id="dead" hidden>
@@ -72,8 +77,12 @@
     <div class="plate dark" id="switches"></div>
     <div class="plate dark"><h2>Backup</h2><p>Deleting the app deletes your cards. A backup code brings them back.</p><div class="row"><button type="button" id="copyCode">Copy code</button><button type="button" id="pasteCode">Paste code</button></div><button type="button" class="danger foot" id="eraseBtn">Erase everything</button></div>
   </div>
-  <div id="ask" hidden><h2 id="askTitle"></h2><p id="askText"></p><textarea id="askCode" aria-labelledby="askTitle" aria-describedby="askError" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="askError" role="alert"></p><div class="row"><button type="button" id="askNo">Cancel</button><button type="button" id="askYes"></button></div></div>
 </div>
+<div class="sheet" id="records" hidden>
+  <div class="sheetTop"><h1>Records</h1><p></p><button type="button" id="recordsBack">Back</button></div>
+  <ul id="recordList"></ul>
+</div>
+<div id="ask" hidden><h2 id="askTitle"></h2><p id="askText"></p><textarea id="askCode" aria-labelledby="askTitle" aria-describedby="askError" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p id="askError" role="alert"></p><div class="row"><button type="button" id="askNo">Cancel</button><button type="button" id="askYes"></button></div></div>
 <div id="debug" hidden></div>
 <div id="fade"></div>
 <div id="turn"><p>Turn your phone sideways</p></div>
