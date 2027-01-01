@@ -1,7 +1,8 @@
+// `with` (gun cards): changes to that gun alone. `needs`: offered only while you hold one of these.
 // Every card. `max`: most levels (gold) or copies (the rest). `stats(level)`: what it adds; plain numbers sum, and names ending in X multiply.
 const card = type => (id, name, max, text, stats, more) => ({ id, name, type, max, text: typeof text === 'function' ? text : () => text, stats, ...more });
 const gold = card('gold'), normal = card('normal'), burst = card('burst'), cursed = card('cursed');
-const gun = (gunId, ...cards) => cards.map(([id, name, text, stats], i) => card('gun')(id, name, 1, text, stats, { gun: gunId, step: i + 1 }));
+const gun = (gunId, ...cards) => cards.map(([id, name, text, change], i) => card('gun')(id, name, 1, text, undefined, { gun: gunId, step: i + 1, with: change }));
 const rare = { rare: true }, ALWAYS = Infinity;
 
 export const CARDS = [
@@ -32,9 +33,9 @@ export const CARDS = [
   normal('fireRounds', 'Fire Rounds', 3, '20% chance to set a zombie alight', l => ({ fire: 0.2 * l })),
   normal('shockRounds', 'Shock Rounds', 3, '15% chance to shock 2 nearby zombies', l => ({ shock: 0.15 * l })),
   normal('ricochet', 'Ricochet', 2, 'Bullets bounce once more', l => ({ bounce: l })),
-  normal('oilTrail', 'Oil Trail', 1, 'Sprinting leaves oil that burns when lit', l => ({ oil: l }), rare),
-  normal('chainReaction', 'Chain Reaction', 1, 'Burning zombies explode when they die', l => ({ chain: l }), rare),
-  normal('conductor', 'Conductor', 1, 'Shocks spread twice as far on puddles', l => ({ conduct: l }), rare),
+  normal('oilTrail', 'Oil Trail', 1, 'Sprint to leave oil. Shoot zombies to light it', l => ({ oil: l }), rare),
+  normal('chainReaction', 'Chain Reaction', 1, 'Burning zombies explode when they die', l => ({ chain: l }), { ...rare, needs: ['fireRounds', 'oilTrail', 'hotShells'] }),
+  normal('conductor', 'Conductor', 1, 'Shocks spread twice as far on puddles', l => ({ conduct: l }), { ...rare, needs: ['shockRounds', 'liveWire'] }),
   normal('sparePart', 'Spare Part', 1, 'Gives you 1 lift part', undefined, rare),
 
   burst('autoShotgun', 'Auto Shotgun', ALWAYS, 'Rapid shotgun with endless ammo'),
@@ -45,17 +46,12 @@ export const CARDS = [
   cursed('glassCannon', 'Glass Cannon', 1, 'You deal and take double damage', () => ({ dmgX: 2, hurtX: 2 })),
   cursed('loudMouth', 'Loud Mouth', 1, '+50% XP, but noise carries twice as far', () => ({ xp: 0.5, noiseX: 2 })),
 
-  ...gun('pistol', ['doubleTap', 'Double Tap', 'Every 4th shot fires twice'], ['trickShot', 'Trick Shot', 'Critical hits bounce'], ['twinPistols', 'Twin Pistols', 'A pistol in each hand']),
-  ...gun('smg', ['deepPockets', 'Deep Pockets', 'A bigger magazine'], ['looseHips', 'Loose Hips', 'Tighter spray while moving'], ['liveWire', 'Live Wire', 'Every 10th bullet shocks']),
-  ...gun('shotgun', ['doorKicker', 'Door Kicker', 'More knockback'], ['hotShells', 'Hot Shells', 'Shells set zombies alight'], ['bothBarrels', 'Both Barrels', 'Every blast fires twice']),
-  ...gun('revolver', ['speedLoader', 'Speed Loader', 'Faster reload'], ['oneBack', 'One Back', 'Kills refill a bullet'], ['bigFinish', 'Big Finish', 'Critical hits explode']),
-  ...gun('rifle', ['softSteps', 'Hushed', 'Quieter shots'], ['firstWord', 'First Word', 'The first hit is always critical'], ['straightThrough', 'Straight Through', 'Bullets pass through everything']),
+  ...gun('pistol', ['doubleTap', 'Double Tap', 'Every 4th shot fires twice', { echo: 4 }], ['trickShot', 'Trick Shot', '+10% critical hits, and they bounce', { crit: 0.1, hop: 1 }], ['twinPistols', 'Twin Pistols', 'A pistol in each hand', { twin: 1 }]),
+  ...gun('smg', ['deepPockets', 'Deep Pockets', 'Half as many bullets again', { magX: 1.5 }], ['looseHips', 'Loose Hips', 'Tighter spray while moving', { spreadX: 0.8, moveX: 0.1 }], ['liveWire', 'Live Wire', 'Every 10th bullet shocks', { live: 10 }]),
+  ...gun('shotgun', ['doorKicker', 'Door Kicker', '60% more knockback', { knockX: 1.6 }], ['hotShells', 'Hot Shells', 'Shells set zombies alight', { fire: 1 }], ['bothBarrels', 'Both Barrels', 'Every blast fires twice', { twin: 1 }]),
+  ...gun('revolver', ['speedLoader', 'Speed Loader', 'Reloads in half the time', { reloadX: 0.5 }], ['oneBack', 'One Back', 'Kills refill a bullet', { refill: 1 }], ['bigFinish', 'Big Finish', '+15% critical hits, and they explode', { crit: 0.15, finish: 1 }]),
+  ...gun('rifle', ['softSteps', 'Hushed', 'Shots carry less than half as far', { noiseX: 0.4 }], ['firstWord', 'First Word', 'The first hit on a zombie is always critical', { opener: 1 }], ['straightThrough', 'Straight Through', 'Bullets pass through everything', { pierce: 99 }]),
 ];
 
 const byId = new Map(CARDS.map(c => [c.id, c]));
 export const cardById = id => byId.get(id);
-export const ALL_CARDS = CARDS.map(c => c.id);
-/** Cards whose effects work so far. Only these are offered. */
-export const READY = ['thickSkin', 'ironLungs', 'goodBoots', 'steadyHands', 'quickFingers', 'quickStudy', 'secondLook', 'luckyBreak',
-  'hotLoads', 'hairTrigger', 'softSpot', 'hollowPoint', 'heavyHitter', 'padding', 'slowDrip', 'quickStep', 'secondWind', 'nightSchool', 'glassCannon', 'redMist',
-  'magnetHands', 'fieldMedic', 'headStart', 'lastStand', 'scavenger', 'sparePart', 'loudMouth'];

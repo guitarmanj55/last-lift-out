@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_CARDS, CARDS, READY, cardById } from '../src/data/cards.js';
+import { CARDS, cardById } from '../src/data/cards.js';
 import { makeOffer, pickCard, redraw, redrawsLeft, skipCard, statsFor, xpNeeded } from '../src/rules/cards.js';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie } from '../src/rules/horde.js';
@@ -9,7 +9,7 @@ import { GUNS } from '../src/data/guns.js';
 import { STREET } from './fixtures/street.js';
 
 const open = { ...STREET, circles: [], barrels: [] };
-const newDay = (over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: open, enabled: ALL_CARDS, ...over }); d.target = 0; return d; };
+const newDay = (over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: open, ...over }); d.target = 0; return d; };
 const still = { mx: 0, mz: 0, aim: Math.PI / 2, fire: false, sprint: false, swap: false };
 const type = id => cardById(id).type;
 const isGold = id => type(id) === 'gold';
@@ -112,11 +112,6 @@ test('at most 3 redraws, plus 1 for each Second Look level', () => {
   }
 });
 
-test('only finished cards reach a player', () => {
-  const d = createDay({ seed: 1, dayNo: 2, city: open });
-  for (let i = 0; i < 2000; i++) { const o = makeOffer(d); assert.equal(o.length, 3); for (const id of o) assert.ok(READY.includes(id), id); }
-});
-
 test('12 walkers make the first level; the clock stops until you choose', () => {
   const d = newDay();
   for (let i = 0; i < 11; i++) hurtZombie(d, putZombie(d, 'walker', 9, 0), slay);
@@ -152,12 +147,9 @@ test('18 level-ups take about 2,000 XP, a full day of play', () => {
 });
 
 test('with no cards left to offer, play carries on instead of showing an empty choice', () => {
-  const d = newDay({ enabled: ['glassCannon'] });
-  levelUp(d);
-  assert.deepEqual(d.offer, ['glassCannon']);
-  pickCard(d, 'glassCannon');
-  while (d.phase === 'choice') skipCard(d);
-  d.choices.push('level', 'level');
+  const d = newDay();
+  for (const c of CARDS) if (c.type === 'normal') d.today[c.id] = c.max;
+  d.choices.push('free', 'free');
   stepDay(d, still, STEP);
   assert.deepEqual([d.phase, d.choices.length, d.offer], ['play', 0, null]);
 });

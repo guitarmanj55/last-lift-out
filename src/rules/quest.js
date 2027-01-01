@@ -74,7 +74,7 @@ export function marker(day) {
 /** Swaps the streets for the roof. */
 export function toRoof(day) {
   day.city = ROOF; day.grid = makeGrid(ROOF); day.field = null; day.horde = makeHorde(ROOF);
-  Object.assign(day, { alive: 0, barrels: [], oldBody: -1, roof: true });
+  Object.assign(day, { alive: 0, barrels: [], crates: [], oil: [], blasts: [], oldBody: -1, roof: true });
   Object.assign(day.quest, { drops: [], alarms: [], giant: -1, searching: -1, search: 0 });
 }
 
@@ -121,6 +121,7 @@ function stepSearch(day, dt) {
   const h = q.hides[i];
   h.done = true; q.searching = -1; q.search = 0;
   if (h.part) takePart(day);
+  else if (day.stats.noHearts) day.events.push({ type: 'found', kind: null });
   // Nothing wasted: what you can't use yet stays on the ground
   else { day.events.push({ type: 'found', kind: h.gift }); if (!gain(day, h.gift)) q.drops.push({ kind: h.gift, x: hero.x, z: hero.z, t: 0 }); }
 }

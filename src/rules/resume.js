@@ -1,12 +1,13 @@
 // A day in progress as plain data, so it can be carried on after the phone closes the game.
 import { cardById } from '../data/cards.js';
+import { ALL_GUNS } from '../data/guns.js';
 import { refreshStats } from './cards.js';
 import { createDay, findWays } from './day.js';
 import { ALIVE, placeCarrier, placeOldBody, spawnZombie } from './horde.js';
 import { toRoof } from './quest.js';
 import { makeRng } from './rng.js';
 
-const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'roof', 'escaped', 'stood', 'quest', 'gained', 'today', 'bursts', 'startGun', 'level', 'xp', 'choices', 'offer', 'offers', 'goldDry', 'redrawsUsed', 'guns', 'gunIx'];
+const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'roof', 'escaped', 'stood', 'quest', 'gained', 'today', 'bursts', 'startGun', 'level', 'xp', 'choices', 'offer', 'offers', 'goldDry', 'redrawsUsed', 'guns', 'gunIx', 'crates', 'gunKills'];
 const HERO = ['x', 'z', 'aim', 'hp', 'stamina', 'winded'];
 const NUMBERS = ['seed', 'dayNo', 't', 'kills', 'points', 'parts', 'level', 'xp', 'offers', 'goldDry', 'redrawsUsed', 'gunIx', 'rng'];
 const AWAY = 14;
@@ -21,7 +22,7 @@ export function snapshotDay(day) {
 }
 
 const sound = s => Boolean(s && s.hero && NUMBERS.every(k => Number.isFinite(s[k])) && ['x', 'z', 'aim', 'hp', 'stamina'].every(k => Number.isFinite(s.hero[k])) && s.hero.hp > 0
-  && ['gained', 'choices', 'guns', 'barrels'].every(k => Array.isArray(s[k])) && s.today && s.bursts && s.guns[s.gunIx]
+  && ['gained', 'choices', 'guns', 'barrels'].every(k => Array.isArray(s[k])) && s.today && s.bursts && s.guns[s.gunIx] && s.guns.every(g => ALL_GUNS.includes(g?.id)) && ALL_GUNS.includes(s.startGun)
   && (s.phase === 'play' || (s.phase === 'choice' && Array.isArray(s.offer) && s.offer.length && s.offer.every(cardById))));
 
 /** `given` is what createDay needs besides the snapshot: city, gold, yesterday. Returns null if the snapshot can't be used. */
@@ -29,8 +30,10 @@ export function restoreDay(snap, given) {
   const s = structuredClone({ gained: [], roof: false, escaped: false, stood: false, ...snap });
   // A day from before there was anything to search can't be finished
   if (!sound(s) || (given.city.hides && !s.quest)) return null;
+  // From before there were crates, when everyone carried a shotgun too
+  if (!s.crates) Object.assign(s, { guns: s.guns.slice(0, 1), gunIx: 0, gunKills: {} });
   const day = createDay({ ...given, seed: s.seed, dayNo: s.dayNo, gun: s.startGun, body: null }), { hero } = day;
-  Object.assign(day, copyOf(s, COPY)); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
+  Object.assign(day, { ...copyOf(s, COPY), crates: s.crates ?? day.crates }); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
   s.barrels.forEach((b, i) => { if (day.barrels[i]) Object.assign(day.barrels[i], b); });
   const giant = day.quest?.giant ?? -1, { drops, alarms } = day.quest ?? {};
   if (s.roof) { toRoof(day); Object.assign(day.quest, { drops, alarms }); }

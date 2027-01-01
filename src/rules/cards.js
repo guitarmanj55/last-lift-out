@@ -1,5 +1,7 @@
 // Levelling up, what is offered, and what cards add up to.
 import { CARDS, cardById } from '../data/cards.js';
+import { BURST_GUNS } from '../data/guns.js';
+import { tuneGuns } from './guns.js';
 
 const GOLD = 0.12, CURSED = 0.05, BURST = 0.1, RARE = 0.06, DRY_LIMIT = 3, REDRAWS = 3, BURST_SECONDS = 30;
 const SHARES = ['stamina', 'speed', 'dmg', 'reload', 'xp', 'search', 'rate', 'knock', 'pickups']; // percentages on top of 1
@@ -21,6 +23,7 @@ export function statsFor(gold, today) {
 export function refreshStats(day) {
   const { hero } = day;
   day.stats = statsFor(day.gold, { ...day.today, ...Object.fromEntries(Object.keys(day.bursts).map(id => [id, 1])) });
+  tuneGuns(day);
   hero.maxHp = 100 + day.stats.maxHp; hero.maxStamina = 100 * day.stats.stamina;
   hero.hp = Math.min(hero.hp, hero.maxHp); hero.stamina = Math.min(hero.stamina, hero.maxStamina);
 }
@@ -37,7 +40,9 @@ export const held = (day, c) => (c.type === 'gold' ? day.gold : day.today)[c.id]
 function pools(day, taken) {
   const p = { gold: [], normal: [], rare: [], burst: [], cursed: [] };
   for (const c of CARDS) {
-    if (!day.enabled.includes(c.id) || taken.includes(c.id) || held(day, c) >= c.max) continue;
+    if (taken.includes(c.id) || held(day, c) >= c.max || (c.needs && !c.needs.some(id => day.today[id]))) continue;
+    // A part is no use once you are on the roof
+    if (c.id === 'sparePart' && day.roof) continue;
     if (c.type === 'gun') { if (c.gun === day.startGun && c.step === 1 + CARDS.filter(o => o.gun === c.gun && held(day, o)).length) p.normal.push(c); }
     else p[c.rare ? 'rare' : c.type].push(c);
   }
@@ -103,6 +108,8 @@ export function skipCard(day) {
 /** Puts a card into play and makes it count at once. */
 function holdCard(day, id) {
   const c = cardById(id), { hero } = day, before = { hp: hero.maxHp, stamina: hero.maxStamina };
+  // Two burst guns won't fit in two hands
+  if (BURST_GUNS.includes(id)) for (const other of BURST_GUNS) delete day.bursts[other];
   if (c.type === 'burst') day.bursts[id] = BURST_SECONDS;
   else { const own = c.type === 'gold' ? day.gold : day.today; own[id] = (own[id] ?? 0) + 1; }
   if (c.type === 'gold') day.gained.push(id);
@@ -114,7 +121,7 @@ function holdCard(day, id) {
 
 /** The old body's gift: a normal card you held yesterday, or full health if there is none. */
 export function returnCard(day) {
-  const mine = Object.keys(day.yesterday?.cards ?? {}).filter(id => { const c = cardById(id); return c?.type === 'normal' && day.enabled.includes(id) && held(day, c) < c.max; });
+  const mine = Object.keys(day.yesterday?.cards ?? {}).filter(id => { const c = cardById(id); return c?.type === 'normal' && held(day, c) < c.max; });
   const id = mine.length ? day.rng.pick(mine) : null;
   if (id) holdCard(day, id); else day.hero.hp = day.hero.maxHp;
   day.events.push({ type: 'oldBody', id });

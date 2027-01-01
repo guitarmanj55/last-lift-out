@@ -1,9 +1,10 @@
 // One day in the city. Pure: no screen, clock or Math.random, so tests and the bot can play it.
 import { GUNS } from '../data/guns.js';
-import { READY } from '../data/cards.js';
 import { nextChoice, refreshStats, stepBursts } from './cards.js';
 import { layOut, makeGrid, pathField, pushOut } from './city.js';
 import { assistAim, hurtHero, stepBarrels, stepGuns, swapGun } from './combat.js';
+import { stepEffects } from './effects.js';
+import { makeCrates, stepCrates } from './guns.js';
 import { ALIVE, HERO_R, makeHorde, placeOldBody, spawnZombie, stepHorde } from './horde.js';
 import { makeQuest, stepQuest, useMedkit } from './quest.js';
 import { makeRng } from './rng.js';
@@ -12,7 +13,7 @@ export const STEP = 1 / 60;
 const turnBy = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const MAX_STEPS = 4, WALK = 5, SPRINT = 7.5, DRAIN = 25, RECOVER = 15, WINDED = 25, SPAWN_RATE = 14, BODY_AWAY = 25, FIELD_EVERY = 15;
 
-export function createDay({ seed, dayNo = 1, city: streets, gold = {}, gun = 'pistol', enabled = READY, yesterday = null, body = yesterday?.fellAt }) {
+export function createDay({ seed, dayNo = 1, city: streets, gold = {}, gun = 'pistol', yesterday = null, body = yesterday?.fellAt }) {
   // The day's wrecks and crates have their own dice, so they can be laid out again from the seed alone
   const city = layOut(streets, makeRng(seed ^ 0x2c1b3c6d));
   const day = {
@@ -21,10 +22,13 @@ export function createDay({ seed, dayNo = 1, city: streets, gold = {}, gun = 'pi
     points: 0, parts: 0, roof: false, escaped: false, gained: [],
     yesterday, oldBody: -1, // only to bring back the body, and one of its cards
     spawnBank: 0, events: [], tick: 0, grid: makeGrid(city), field: null,
-    gold: { ...gold }, today: {}, bursts: {}, enabled, startGun: gun,
+    gold: { ...gold }, today: {}, bursts: {}, startGun: gun,
     stood: false, level: 1, xp: 0, choices: [], offer: null, offers: 0, goldDry: 0, redrawsUsed: 0,
     hero: { x: city.start.x, z: city.start.z, px: city.start.x, pz: city.start.z, pAim: Math.PI / 2, vx: 0, vz: 0, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, winded: false, sprinting: false, aim: Math.PI / 2, cool: 0, quiet: 0 },
-    guns: ['pistol', 'shotgun'].map(id => ({ id, ammo: GUNS[id].mag, reloading: 0 })), gunIx: 0,
+    // Yours, and perhaps a found one. Only a found gun has `spare` bullets; yours never runs out
+    guns: [{ id: gun, ammo: GUNS[gun].mag, reloading: 0 }], gunIx: 0, shots: 0, crates: makeCrates(city, seed, gun),
+    gunKills: {}, credit: null, // kills with each found gun; credit: the found gun firing right now
+    oil: [], blasts: [],
     horde: makeHorde(city),
     barrels: city.barrels.map(b => ({ x: b.x, z: b.z, gone: false, fuse: 0, back: 0 })),
   };
@@ -77,7 +81,7 @@ export function stepDay(day, input, dt) {
   if (input.swap) swapGun(day);
   if (input.heal) useMedkit(day);
   stepGuns(day, input.fire, dt);
-  stepBarrels(day, dt);
+  stepBarrels(day, dt); stepEffects(day, dt); stepCrates(day);
   const target = day.target ?? day.city.horde(day.t, day);
   day.spawnBank = Math.min(8, day.spawnBank + dt * SPAWN_RATE);
   while (day.spawnBank >= 1 && day.alive < target) { day.spawnBank--; if (spawnZombie(day) < 0) break; }

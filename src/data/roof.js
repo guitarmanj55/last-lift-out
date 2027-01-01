@@ -5,7 +5,7 @@ const UNITS = [box(-11, -7.5, -6, -4, 1.3), box(6.5, 10, -7, -5, 1.3), box(-12, 
 
 export const ROOF = {
   name: 'Roof', bounds: { x0: X - 18, x1: X + 18, z0: -12, z1: 12 }, start: { x: X, z: 2 }, pad: { x: X, z: -2, r: 4.6 },
-  units: UNITS, rects: UNITS.map(u => ({ ...u, low: true })), circles: [], barrels: [],
+  units: UNITS, rects: UNITS.map(u => ({ ...u, low: true })), circles: [], barrels: [], puddles: [{ x: X - 8, z: 1, r: 2.2 }, { x: X + 6, z: 4, r: 2.4 }, { x: X + 1, z: -8, r: 2 }],
   // They climb over the edge, all the way round
   doors: [[-17, -8], [-17, 0], [-17, 8], [17, -8], [17, 0], [17, 8], [-9, -11.4], [0, -11.4], [9, -11.4], [-9, 11.4], [9, 11.4]].map(([x, z]) => ({ x: X + x, z })),
   doorsOnly: true,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie, ALIVE } from '../src/rules/horde.js';
 import { hurtZombie, assistAim } from '../src/rules/combat.js';
+import { giveGun } from '../src/rules/guns.js';
 import { GUNS } from '../src/data/guns.js';
 import { STREET } from './fixtures/street.js';
 
@@ -51,6 +52,7 @@ test('reloading takes up less than a quarter of steady firing', () => {
 
 test('swapping guns stops a reload without filling the gun', () => {
   const { d } = setup();
+  giveGun(d, 'shotgun'); d.gunIx = 0;
   until(d, fire, () => d.guns[0].ammo === 0);
   stepDay(d, { ...fire, fire: false, swap: true }, STEP);
   for (let i = 0; i < 180; i++) stepDay(d, { ...fire, fire: false, swap: false }, STEP);
@@ -60,7 +62,7 @@ test('swapping guns stops a reload without filling the gun', () => {
 
 test('one shotgun blast hits several zombies and throws them back', () => {
   const { d, ids } = setup([['walker', 3, -0.5], ['walker', 3, 0.5], ['walker', 3.4, 0]]);
-  d.gunIx = 1;
+  giveGun(d, 'shotgun');
   stepDay(d, fire, STEP);
   const h = d.horde;
   assert.ok(ids.filter(i => h.hp[i] < 70).length >= 2);

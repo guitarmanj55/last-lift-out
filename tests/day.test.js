@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createDay, stepDay, advance, takeEvents, seenHero, seenZombie, STEP } from '../src/rules/day.js';
+import { giveGun } from '../src/rules/guns.js';
 import { pickCard } from '../src/rules/cards.js';
 import { putZombie, spawnZombie, ALIVE } from '../src/rules/horde.js';
 import { STREET } from './fixtures/street.js';
@@ -38,6 +39,7 @@ test('a long freeze adds at most 4 steps', () => {
 
 test('a tap on swap counts once, even on a frame with no step', () => {
   const d = quiet(newDay()), inp = input({ swap: true });
+  giveGun(d, 'shotgun'); d.gunIx = 0;
   advance(d, inp, STEP / 4);
   assert.equal(d.gunIx, 0);
   for (let i = 0; i < 12; i++) advance(d, inp, STEP / 2);

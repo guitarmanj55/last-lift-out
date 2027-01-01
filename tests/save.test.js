@@ -126,7 +126,7 @@ test('records keep the best of each day, and yesterday is the latest', () => {
 
 test('gun kills and settings are kept', () => {
   const s = store(), save = openSave(s);
-  save.addGunKills('shotgun', 3); save.addGunKills('shotgun', 4); save.setSetting('shake', false); save.setSetting('cheat', true);
+  save.endDay({ t: 1, kills: 3, gunKills: { shotgun: 3, cannon: 9 } }); save.endDay({ t: 1, kills: 4, gunKills: { shotgun: 4 } }); save.setSetting('shake', false); save.setSetting('cheat', true);
   const { data } = openSave(s);
   assert.deepEqual([data.gunKills.shotgun, data.settings.shake, 'cheat' in data.settings], [7, false, false]);
 });

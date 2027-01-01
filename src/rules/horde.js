@@ -5,8 +5,8 @@ import { BARREL_R, clearWay, inView, keepInside, nextStep, outOfCircle, walkable
 export const FREE = 0, ALIVE = 1, DEAD = 2;
 export const CAP = 460, HERO_R = 0.38;
 const CELL = 1.2, CORPSES = 140, SIGHT = 15, LOST = 62, ALWAYS = 1e9;
-// px, pz: where it stood one step ago. hunt: seconds it keeps coming for you. see: nothing stands between you
-const FIELDS = ['px', 'pz', 'x', 'y', 'z', 'vy', 'kx', 'kz', 'yaw', 'hp', 'speed', 'size', 'phase', 'gait', 'lean', 'stun', 'atk', 't', 'flash', 'fall', 'fallTo', 'fallX', 'fallZ', 'seed', 'hunt', 'see'];
+// px, pz: where it stood one step ago. burn: seconds left alight. hunt: seconds it keeps coming for you. see: nothing stands between you
+const FIELDS = ['px', 'pz', 'x', 'y', 'z', 'vy', 'kx', 'kz', 'yaw', 'hp', 'speed', 'size', 'phase', 'gait', 'lean', 'stun', 'atk', 't', 'flash', 'fall', 'fallTo', 'fallX', 'fallZ', 'seed', 'hunt', 'see', 'burn'];
 
 export function makeHorde(city) {
   const { x0, x1, z0, z1 } = city.bounds, h = { cap: CAP, state: new Uint8Array(CAP), kind: new Uint8Array(CAP), corpses: 0 };

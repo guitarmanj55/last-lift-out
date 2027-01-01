@@ -29,15 +29,15 @@ export function keepInside(city, p, radius) {
   p.x = Math.min(x1, Math.max(x0, p.x)); p.z = Math.min(z1, Math.max(z0, p.z));
 }
 
-/** How far a bullet travels before something solid. Returns { t, barrel }. */
+/** How far a bullet travels before something solid. Returns { t, barrel, nx, nz }: the last two point straight out of what it hit. */
 export function rayStop(city, barrels, ox, oz, dx, dz, range) {
-  let t = range, barrel = null;
+  let t = range, barrel = null, nx = 0, nz = 0;
   const circle = (c, r) => {
     const rx = c.x - ox, rz = c.z - oz, along = rx * dx + rz * dz, off = Math.abs(rx * dz - rz * dx);
     if (along <= 0 || off >= r) return false;
     const enter = Math.max(0, along - Math.sqrt(r * r - off * off));
     if (enter >= t) return false;
-    t = enter;
+    t = enter; nx = (ox + dx * t - c.x) / r; nz = (oz + dz * t - c.z) / r;
     return true;
   };
   for (const c of city.circles) circle(c, c.r);
@@ -46,9 +46,9 @@ export function rayStop(city, barrels, ox, oz, dx, dz, range) {
     if (r.low) continue; // over the top
     const tx0 = (r.x0 - ox) / dx, tx1 = (r.x1 - ox) / dx, tz0 = (r.z0 - oz) / dz, tz1 = (r.z1 - oz) / dz;
     const a = Math.max(Math.min(tx0, tx1), Math.min(tz0, tz1)), b = Math.min(Math.max(tx0, tx1), Math.max(tz0, tz1));
-    if (a > 0 && a < b && a < t) { t = a; barrel = null; }
+    if (a > 0 && a < b && a < t) { t = a; barrel = null; const side = Math.min(tx0, tx1) > Math.min(tz0, tz1); nx = side ? -Math.sign(dx) : 0; nz = side ? 0 : -Math.sign(dz); }
   }
-  return { t, barrel };
+  return { t, barrel, nx, nz };
 }
 
 /** True if a body of this size can stand here. */
