@@ -34,6 +34,8 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .over { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; gap: 14px; padding: var(--t) var(--r) var(--b) calc(var(--l) + 28px); background: linear-gradient(90deg, rgba(5, 7, 12, .94) 25%, rgba(5, 7, 12, .3)); }
 .over h1 { font-size: 40px; line-height: 1.05; letter-spacing: -.02em; }
 .over p { max-width: 38ch; color: #d5d8dd; }
+.row { display: flex; gap: 10px; align-items: center; }
+.speed { min-height: 48px; }
 #debug { position: fixed; right: var(--r); bottom: var(--b); padding: 8px 12px; border-radius: 10px; background: rgba(5, 7, 12, .92); font-size: 13px; font-variant-numeric: tabular-nums; max-width: 46%; }
 #debug table { border-collapse: collapse; } #debug td, #debug th { padding: 1px 14px 1px 0; text-align: left; font-weight: 500; }
 #debug .row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }

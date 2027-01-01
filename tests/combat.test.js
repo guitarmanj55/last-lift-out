@@ -36,6 +36,19 @@ test('a pistol empties, reloads by itself and fires again', () => {
   assert.equal(d.guns[0].ammo, GUNS.pistol.mag - 1);
 });
 
+test('a top-up reload gives way the moment you fire', () => {
+  const { d } = setup();
+  for (let i = 0; i < 30; i++) stepDay(d, fire, STEP);
+  until(d, { ...fire, fire: false }, () => d.guns[0].reloading > 0);
+  takeEvents(d);
+  for (let i = 0; i < 2; i++) stepDay(d, fire, STEP);
+  assert.equal(count(d, 'shot'), 1);
+});
+
+test('reloading takes up less than a quarter of steady firing', () => {
+  for (const g of Object.values(GUNS)) assert.ok(g.reload / (g.reload + g.mag * g.every) < 0.25, g.name);
+});
+
 test('swapping guns stops a reload without filling the gun', () => {
   const { d } = setup();
   until(d, fire, () => d.guns[0].ammo === 0);

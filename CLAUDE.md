@@ -12,13 +12,16 @@ Design: `docs/superpowers/specs/2026-12-31-last-lift-out-design.md`. Build plan:
 - Landscape only; storage keys and caches start `last-lift-out`
 - Not published, no GitHub repo: ask Oli first
 
+- Firing always beats sprinting, a top-up reload gives way to firing, and things are drawn with `seenHero`/`seenZombie` so uneven frames still glide. Breaking any of these made aiming feel much worse than the first build
+
 ## Commands (use the Bash tool)
 - `npm run dev` (port 8150, this computer only), `npm run phone` (also the home Wi-Fi)
 - `npm test` (rules), `npm run e2e` (touch play and offline, port 9150; screenshots in `../e2e-kit/out/last-lift-out/`)
-- `?debug=1`: speed test at 150/200/300 zombies, speed over time, quality switch, `window.debug`
+- `prototype/` is the first street test, kept on this computer only (git-ignored) as the yardstick for how aiming should feel
+- `?debug=1` or the Speed test button (remove the button before release): speed test at 150/200/300 zombies, speed over time, quality switch, `window.debug`
 
 ## State of play
-- 2026-12-31: Part A built on branch `release-1`: a test street with two guns, sprint, reloading, barrels and a horde growing from 40 to 200. No cards, saving or city yet. Waiting for Oli's phone check (speed at 200 and 300, thumb feel, sprint, heat) before Part B
+- 2026-12-31: Part A built on branch `release-1`: a test street with two guns, sprint, reloading, barrels and a horde growing from 40 to 200. No cards, saving or city yet. First phone check: aiming felt worse than the prototype; fixed 2027-01-01. Waiting for the second check (speed at 200 and 300, thumb feel, sprint, heat) before Part B
 
 ## Backlog
 - The build plan from Task 4 on. Then Docks, Hospital, 666 Mode, daily city, challenges, other survivors

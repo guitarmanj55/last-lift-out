@@ -5,7 +5,8 @@ import { BARREL_R, keepInside, outOfCircle } from './city.js';
 export const FREE = 0, ALIVE = 1, DEAD = 2;
 export const CAP = 460, HERO_R = 0.38;
 const CELL = 1.2, CORPSES = 140, OUT_OF_VIEW = 17;
-const FIELDS = ['x', 'y', 'z', 'vy', 'kx', 'kz', 'yaw', 'hp', 'speed', 'size', 'phase', 'gait', 'lean', 'stun', 'atk', 't', 'flash', 'fall', 'fallTo', 'fallX', 'fallZ', 'seed'];
+// px, pz: where it stood one step ago
+const FIELDS = ['px', 'pz', 'x', 'y', 'z', 'vy', 'kx', 'kz', 'yaw', 'hp', 'speed', 'size', 'phase', 'gait', 'lean', 'stun', 'atk', 't', 'flash', 'fall', 'fallTo', 'fallX', 'fallZ', 'seed'];
 
 export function makeHorde(city) {
   const { x0, x1, z0, z1 } = city.bounds, h = { cap: CAP, state: new Uint8Array(CAP), kind: new Uint8Array(CAP), via: new Int8Array(CAP), corpses: 0 };
@@ -31,7 +32,7 @@ export function putZombie(day, kindName, x, z, via = -1) {
   if (i < 0) return -1;
   for (const f of FIELDS) h[f][i] = 0;
   h.state[i] = ALIVE; h.kind[i] = KINDS.indexOf(kindName); h.via[i] = via;
-  h.x[i] = x; h.z[i] = z; h.hp[i] = k.hp; h.speed[i] = rng.range(...k.speed); h.size[i] = rng.range(...k.size);
+  h.x[i] = h.px[i] = x; h.z[i] = h.pz[i] = z; h.hp[i] = k.hp; h.speed[i] = rng.range(...k.speed); h.size[i] = rng.range(...k.size);
   h.phase[i] = rng.range(0, 60); h.seed[i] = rng.range(0, 60); h.yaw[i] = rng.range(-3, 3);
   day.alive++;
   return i;

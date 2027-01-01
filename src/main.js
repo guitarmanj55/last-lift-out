@@ -29,6 +29,7 @@ const game = {
     sound.pause(mode === 'paused');
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
+  startSound() { sound.start(); },
   pause() { if (game.mode === 'play') game.setMode('paused'); },
 };
 
@@ -90,10 +91,14 @@ portrait.addEventListener('change', () => { if (portrait.matches) game.pause(); 
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
-if (new URLSearchParams(location.search).has('debug')) {
+async function openSpeed() {
   const { Debug } = await import('./debug.js');
-  game.debug = new Debug(game); window.debug = game;
+  game.debug ||= new Debug(game); game.debug.show(true);
+  for (const b of document.querySelectorAll('.speed')) b.hidden = true;
 }
+// Test builds only: remove the Speed test buttons before release
+for (const b of document.querySelectorAll('.speed')) b.onclick = openSpeed;
+if (new URLSearchParams(location.search).has('debug')) { await openSpeed(); window.debug = game; }
 game.newDay(); game.setMode('menu');
 requestAnimationFrame(loop);
 

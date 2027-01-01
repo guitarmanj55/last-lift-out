@@ -193,7 +193,7 @@ This makes 15 gun cards. Release 1 therefore has **51 cards**: 12 gold, 18 norma
 ## 7. Playing it
 
 **Controls**
-- **Left thumb:** move. Push past the ring to sprint, which uses stamina. You can't fire while sprinting. **(call: saves a button)**
+- **Left thumb:** move. Push past the ring to sprint, which uses stamina. Aiming or firing always wins: it drops you to a walk, so a stray left thumb never stops the gun. **(call: saves a button; changed 2027-01-01 after Oli's phone check)**
 - **Right thumb:** aim, and fire when pushed further, with the street test's gentle aim assist
 - **Buttons at the top right:** swap gun and use medkit
 - Pause is at the top centre. The game also pauses itself when you leave the app

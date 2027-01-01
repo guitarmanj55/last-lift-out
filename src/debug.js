@@ -16,7 +16,7 @@ export class Debug {
   }
   get day() { return this.game.day; }
 
-  start() { this.results = []; this.game.newDay(); this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
+  start() { this.game.startSound(); this.results = []; this.game.newDay(); this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
 
   /** Walks a loop and shoots the nearest zombie, so every test is comparable. */
   autoplay() {

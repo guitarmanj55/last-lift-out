@@ -90,14 +90,14 @@ hurtZombie(day, i, { dmg, dx, dz, knock, lift, source }) // -> true if it died
 ```js
 test('same seed and inputs give the same day', () => assert.equal(hash(run(7, 1800)), hash(run(7, 1800))));
 test('30 and 60 frames a second give the same day', () => assert.equal(hash(runFrames(7, 30, 10)), hash(runFrames(7, 60, 10))));
-test('sprinting drains stamina and blocks firing', () => { /* 1 s of sprint + fire */ assert.ok(d.hero.stamina < 100); assert.equal(shots(d), 0); });
+test('firing always wins over sprinting', () => { /* 1 s of sprint + fire */ assert.equal(d.hero.stamina, 100); assert.ok(shots(d) >= 5); });
 test('health does not come back by itself', () => { d.hero.hp = 50; idle(d, 10); assert.equal(d.hero.hp, 50); });
 test('a pistol kills a walker in 2 hits and reloads after its magazine', () => {});
 test('a shotgun hits several zombies and throws them back', () => {});
 test('200 zombies chasing a still hero never overlap the hero or a wall', () => {});
 ```
 - [ ] **Step 2:** Run `npm test`. Expected: these fail because the modules are missing
-- [ ] **Step 3:** Implement. Starting values: hero 100 health, 100 stamina, 5 m/s, sprint 7.5 m/s at 25 stamina a second, recovering at 15. Zombie and pistol/shotgun numbers come from `zombie-spike/src/horde.js` and `main.js`. Magazines: pistol 14, shotgun 6. Neighbour checks use a 1.2 m grid. `runFrames` uses the same accumulator as `main.js`, so export `advance(day, input, seconds)` from `day.js`
+- [ ] **Step 3:** Implement. Starting values: hero 100 health, 100 stamina, 5 m/s, sprint 7.5 m/s at 25 stamina a second, recovering at 15. Zombie and pistol/shotgun numbers come from `prototype/src/horde.js` (was `zombie-spike`) and `main.js`. Magazines: pistol 20 (0.7 s reload), shotgun 6 (1.2 s); firing cancels a top-up. Neighbour checks use a 1.2 m grid. `runFrames` uses the same accumulator as `main.js`, so export `advance(day, input, seconds)` from `day.js`
 - [ ] **Step 4:** Run `npm test`. Expected: pass
 - [ ] **Step 5:** Commit: `rules: hero, guns and horde`
 

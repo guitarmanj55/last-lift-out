@@ -6,6 +6,7 @@ import { ALIVE, HERO_R, makeHorde, spawnZombie, stepHorde } from './horde.js';
 import { makeRng } from './rng.js';
 
 export const STEP = 1 / 60;
+const turnBy = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const MAX_STEPS = 4, WALK = 5, SPRINT = 7.5, DRAIN = 25, RECOVER = 15, WINDED = 25, SPAWN_RATE = 14;
 
 export function createDay({ seed, dayNo = 1, city }) {
@@ -13,7 +14,7 @@ export function createDay({ seed, dayNo = 1, city }) {
     seed, dayNo, city, rng: makeRng(seed), t: 0, spare: 0, phase: 'play', kills: 0, alive: 0,
     target: null, // a number here overrides the city's own horde size
     spawnBank: 0, events: [],
-    hero: { x: city.start.x, z: city.start.z, vx: 0, vz: 0, hp: 100, maxHp: 100, stamina: 100, winded: false, sprinting: false, aim: Math.PI / 2, cool: 0, quiet: 0 },
+    hero: { x: city.start.x, z: city.start.z, px: city.start.x, pz: city.start.z, pAim: Math.PI / 2, vx: 0, vz: 0, hp: 100, maxHp: 100, stamina: 100, winded: false, sprinting: false, aim: Math.PI / 2, cool: 0, quiet: 0 },
     guns: ['pistol', 'shotgun'].map(id => ({ id, ammo: GUNS[id].mag, reloading: 0 })), gunIx: 0,
     horde: makeHorde(city),
     barrels: city.barrels.map(b => ({ x: b.x, z: b.z, gone: false, fuse: 0, back: 0 })),
@@ -30,14 +31,27 @@ export function advance(day, input, seconds) {
   }
 }
 
+/** Where to draw things: carried on past the last whole step by the time left over, so uneven frames still glide. */
+export function seenHero(day) {
+  const { hero } = day, k = day.spare / STEP;
+  return { x: hero.x + (hero.x - hero.px) * k, z: hero.z + (hero.z - hero.pz) * k, aim: hero.aim + turnBy(hero.pAim, hero.aim) * k * 0.6 };
+}
+export function seenZombie(day, i, out = {}) {
+  const h = day.horde, k = day.spare / STEP;
+  out.x = h.x[i] + (h.x[i] - h.px[i]) * k; out.z = h.z[i] + (h.z[i] - h.pz[i]) * k;
+  return out;
+}
+
 export const takeEvents = day => day.events.splice(0);
 
 export function stepDay(day, input, dt) {
   if (day.phase === 'dead') return;
+  const { hero, horde } = day;
   day.t += dt;
+  hero.px = hero.x; hero.pz = hero.z; hero.pAim = hero.aim; horde.px.set(horde.x); horde.pz.set(horde.z);
   moveHero(day, input, dt);
   if (input.swap) swapGun(day);
-  stepGuns(day, input.fire && !day.hero.sprinting, dt);
+  stepGuns(day, input.fire, dt);
   stepBarrels(day, dt);
   const target = day.target ?? day.city.horde(day.t);
   day.spawnBank = Math.min(8, day.spawnBank + dt * SPAWN_RATE);
@@ -47,7 +61,7 @@ export function stepDay(day, input, dt) {
 
 function moveHero(day, input, dt) {
   const { hero, horde: h } = day, moving = Math.hypot(input.mx, input.mz) > 0.1;
-  hero.sprinting = Boolean(input.sprint && moving && !hero.winded && hero.stamina > 0);
+  hero.sprinting = Boolean(input.sprint && !input.fire && moving && !hero.winded && hero.stamina > 0);
   hero.stamina = Math.min(100, Math.max(0, hero.stamina + (hero.sprinting ? -DRAIN : RECOVER) * dt));
   if (hero.stamina === 0) hero.winded = true; else if (hero.stamina >= WINDED) hero.winded = false;
 
@@ -59,5 +73,5 @@ function moveHero(day, input, dt) {
   pushOut(day.city, day.barrels, hero, HERO_R);
 
   const aim = hero.sprinting ? Math.atan2(hero.vx, hero.vz) : input.aim === null ? null : input.assist === false ? input.aim : assistAim(day, input.aim);
-  if (aim !== null) hero.aim += Math.atan2(Math.sin(aim - hero.aim), Math.cos(aim - hero.aim)) * Math.min(1, dt * 24);
+  if (aim !== null) hero.aim += turnBy(hero.aim, aim) * Math.min(1, dt * 24);
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stickToInput } from '../src/ui/input.js';
+import { follow, stickToInput } from '../src/ui/input.js';
 import { frameSeconds } from '../src/timing.js';
 
 const none = { x: 0, y: 0 };
@@ -12,6 +12,18 @@ test('a resting thumb does nothing', () => {
 test('pushing the left stick past its ring sprints', () => {
   assert.equal(stickToInput({ x: 1.1, y: 0 }, none).sprint, false);
   assert.equal(stickToInput({ x: 1.2, y: 0 }, none).sprint, true);
+});
+
+test('a thumb that strays past the ring while the other aims keeps walking', () => {
+  assert.equal(stickToInput({ x: 1.4, y: 0 }, { x: 0.3, y: 0 }).sprint, false);
+  assert.equal(stickToInput({ x: 1.4, y: 0 }, { x: 0.9, y: 0 }).sprint, false);
+});
+
+test('the aiming stick trails no further than its ring, so reversing is quick', () => {
+  assert.equal(follow(150, 1).push, 1);
+  assert.equal(follow(20, 1).shift, 0);
+  const { shift } = follow(100, 1);
+  assert.ok(Math.abs((100 - shift) - 52) < 1e-9);
 });
 
 test('movement never exceeds full speed, on diagonals or past the ring', () => {

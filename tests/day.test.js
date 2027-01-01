@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createDay, stepDay, advance, takeEvents, STEP } from '../src/rules/day.js';
-import { spawnZombie, ALIVE } from '../src/rules/horde.js';
+import { createDay, stepDay, advance, takeEvents, seenHero, seenZombie, STEP } from '../src/rules/day.js';
+import { putZombie, spawnZombie, ALIVE } from '../src/rules/horde.js';
 import { STREET } from '../src/data/street.js';
 
 const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false };
@@ -43,13 +43,41 @@ test('a tap on swap counts once, even on a frame with no step', () => {
   assert.equal(d.gunIx, 1);
 });
 
-test('sprinting is faster, drains stamina and blocks firing', () => {
+test('sprinting is faster and drains stamina', () => {
   const walk = quiet(newDay()), sprint = quiet(newDay()), x0 = walk.hero.x;
   run(walk, input({ mx: 1 }), 1);
-  run(sprint, input({ mx: 1, sprint: true, fire: true, aim: 1 }), 1);
+  run(sprint, input({ mx: 1, sprint: true }), 1);
   assert.ok(sprint.hero.x - x0 > (walk.hero.x - x0) * 1.35);
   assert.ok(Math.abs(sprint.hero.stamina - 75) < 1, `${sprint.hero.stamina}`);
-  assert.equal(takeEvents(sprint).filter(e => e.type === 'shot').length, 0);
+});
+
+test('firing always wins over sprinting: the gun fires, the aim holds and no stamina goes', () => {
+  const d = quiet(newDay());
+  run(d, input({ mx: 1, sprint: true, fire: true, aim: 0 }), 1);
+  assert.ok(takeEvents(d).filter(e => e.type === 'shot').length >= 5);
+  assert.ok(Math.abs(d.hero.aim) < 0.05);
+  assert.equal(d.hero.stamina, 100);
+});
+
+test('the hero and the horde glide evenly on screen even when frames are uneven', () => {
+  const d = quiet(createDay({ seed: 1, city: { ...STREET, circles: [], barrels: [] } }));
+  d.hero.x = -40;
+  const z = putZombie(d, 'walker', 40, d.hero.z), times = [17, 17, 22, 17, 25, 20, 8.33, 8.33], seen = [[], []];
+  let last = null;
+  for (let i = 0; i < 200; i++) {
+    const ms = times[i % times.length];
+    advance(d, input({ mx: 1, aim: 1 }), ms / 1000);
+    const now = [seenHero(d).x, seenZombie(d, z).x];
+    if (i > 60) now.forEach((x, k) => seen[k].push(Math.abs(x - last[k]) / ms * 1000));
+    last = now;
+  }
+  for (const v of seen) { const mean = v.reduce((a, b) => a + b) / v.length; assert.ok(Math.min(...v) > mean * 0.85 && Math.max(...v) < mean * 1.15, `${Math.min(...v)} to ${Math.max(...v)}`); }
+});
+
+test('pressing against a wreck does not make the hero shiver', () => {
+  const d = quiet(createDay({ seed: 1, city: { ...STREET, barrels: [], circles: [{ x: STREET.start.x + 3, z: STREET.start.z, r: 1 }] } })), xs = [];
+  for (let i = 0; i < 200; i++) { advance(d, input({ mx: 1 }), [0.011, 0.02, 0.014][i % 3]); if (i > 100) xs.push(seenHero(d).x); }
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 0.005);
 });
 
 test('running out of stamina drops you to a walk until some comes back', () => {

@@ -48,8 +48,9 @@ export class HeroView {
     if (size && torch.shadow.mapSize.x !== size) { torch.shadow.mapSize.set(size, size); torch.shadow.map?.dispose(); torch.shadow.map = null; }
   }
 
-  update(day, dt) {
-    const h = day.hero, dead = day.phase === 'dead', speed = dead ? 0 : Math.hypot(h.vx, h.vz), way = speed > 0.4 ? Math.atan2(h.vx, h.vz) : h.aim;
+  /** `h` is where the hero is drawn this frame. */
+  update(day, seen, dt) {
+    const h = { ...day.hero, ...seen }, dead = day.phase === 'dead', speed = dead ? 0 : Math.hypot(h.vx, h.vz), way = speed > 0.4 ? Math.atan2(h.vx, h.vz) : h.aim;
     // Legs follow travel, but walk backwards rather than twisting past the waist
     const back = Math.cos(way - h.aim) < -0.2, sx = Math.sin(h.aim), sz = Math.cos(h.aim);
     this.face = turn(this.face, back ? way + Math.PI : way, Math.min(1, dt * 12)); this.phase += speed * dt * 2.6 * (back ? -1 : 1);

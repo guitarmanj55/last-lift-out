@@ -55,6 +55,8 @@ export function swapGun(day) {
 export function stepGuns(day, firing, dt) {
   const gun = day.guns[day.gunIx], g = GUNS[gun.id], { hero } = day;
   hero.cool -= dt; hero.quiet = firing ? 0 : hero.quiet + dt;
+  // Topping up gives way to firing; an empty gun has to finish
+  if (firing && gun.ammo > 0) gun.reloading = 0;
   if (gun.reloading > 0) {
     gun.reloading -= dt;
     if (gun.reloading <= 0) { gun.reloading = 0; gun.ammo = g.mag; }

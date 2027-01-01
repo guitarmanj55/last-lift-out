@@ -1,5 +1,6 @@
 // The picture. Reads the day and its events; never changes them.
 import * as THREE from '../../vendor/three.module.min.js';
+import { seenHero } from '../rules/day.js';
 import { CityView } from './city.js';
 import { Fx } from './fx.js';
 import { HeroView } from './hero.js';
@@ -42,10 +43,10 @@ export class View {
     }
     this.barrels = day.barrels.map(b => { const m = new THREE.Mesh(this.barrelGeo, this.barrelMat); m.position.set(b.x, 0, b.z); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; });
     this.fx.clearStains(); this.shake = 0;
-    Object.assign(this.at, this.goal(day));
+    Object.assign(this.at, this.goal(day, seenHero(day)));
   }
 
-  goal({ hero, city: { bounds: b } }) {
+  goal({ city: { bounds: b } }, hero) {
     return { x: clamp(hero.x + Math.sin(hero.aim) * 2.2, b.x0 + 9, b.x1 - 9), z: clamp(hero.z + Math.cos(hero.aim) * 1.1, -4.5, 5) };
   }
 
@@ -53,9 +54,10 @@ export class View {
   draw(day, events, dt, simDt = dt) {
     this.time += dt;
     for (const e of events) { this.shake = Math.min(1, this.shake + this.fx.show(e)); if (e.type === 'shot') this.hero.recoil = 1; }
-    this.hero.update(day, simDt); this.horde.update(day.horde); this.fx.update(simDt); this.city.update(dt, day.hero.x, day.hero.z);
+    const hero = seenHero(day);
+    this.hero.update(day, hero, simDt); this.horde.update(day); this.fx.update(simDt); this.city.update(dt, hero.x, hero.z);
     day.barrels.forEach((b, i) => { this.barrels[i].visible = !b.gone; });
-    const g = this.goal(day), k = 1 - Math.exp(-5 * dt);
+    const g = this.goal(day, hero), k = 1 - Math.exp(-5 * dt);
     this.at.x += (g.x - this.at.x) * k; this.at.z += (g.z - this.at.z) * k;
     this.shake = Math.max(0, this.shake - dt * 1.7);
     const s = this.shake ** 2 * 0.5, x = this.at.x + Math.sin(this.time * 61) * s;

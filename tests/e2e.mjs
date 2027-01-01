@@ -14,6 +14,14 @@ const shot = (page, n) => page.screenshot({ path: fileURLToPath(new URL(`../../e
 // Real touches: walk, sprint, aim and fire, swap, get interrupted, die and start the next day.
 async function play(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
+  await page.setViewportSize({ width: 874, height: 340 });
+  await page.goto('http://127.0.0.1:9150/');
+  await page.tap('#menu .speed');
+  await page.waitForSelector('#dbgTest');
+  const box = await page.locator('#dbgTest').boundingBox();
+  check('Speed test opens from the plain address and fits beside Safari bars', box.y >= 0 && box.y + box.height <= 340, JSON.stringify(box));
+  await shot(page, 'speed-menu');
+  await page.setViewportSize({ width: 874, height: 402 });
   await page.goto('http://127.0.0.1:9150/?debug=1');
   await page.waitForFunction(() => window.debug);
   await page.waitForTimeout(400);
@@ -32,6 +40,12 @@ async function play(page, { check }) {
   await shot(page, 'play');
   let s = await state();
   check('both thumbs: the hero moved and killed', s.x > 3 && s.kills > 0, JSON.stringify(s));
+  await touch('touchMove', [[150, 180, 1], [765, 278, 2]]);
+  await page.waitForTimeout(300);
+  const shotsBefore = await page.evaluate(() => { const { day } = window.debug; window.shots = 0; const push = day.events.push; day.events.push = function (...e) { window.shots += e.filter((x) => x.type === 'shot').length; return push.apply(this, e); }; return window.shots; });
+  await page.waitForTimeout(1500);
+  const fired = await page.evaluate(() => window.shots);
+  check('the gun keeps firing when the left thumb strays past its ring', fired - shotsBefore >= 4, String(fired));
   await touch('touchEnd', []);
 
   await touch('touchStart', [[150, 280, 3]]);

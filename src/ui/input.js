@@ -1,19 +1,27 @@
 // Two floating thumbsticks, plus keyboard and mouse for the computer. Distances are in ring widths.
-const RING = 52, DEAD_ZONE = 0.2, FIRE = 0.35, SPRINT = 1.15, FOLLOW = 1.5;
+const RING = 52, DEAD_ZONE = 0.2, FIRE = 0.35, SPRINT = 1.15;
+// How far each thumb may pull before its stick trails along: the left needs room to sprint, the right must reverse quickly
+const FOLLOW = [1.25, 1];
+
+/** For a thumb `length` pixels from the stick's centre: how far the centre trails after it, and the push that leaves. */
+export function follow(length, max) {
+  const shift = Math.max(0, length - RING * max);
+  return { shift, push: (length - shift) / RING };
+}
 
 export function stickToInput(left, right) {
   const l = Math.hypot(left.x, left.y), r = Math.hypot(right.x, right.y), moving = l > DEAD_ZONE, k = l > 1 ? 1 / l : 1;
   return {
     mx: moving ? left.x * k : 0, mz: moving ? left.y * k : 0,
     aim: r > DEAD_ZONE ? Math.atan2(right.x, right.y) : moving ? Math.atan2(left.x, left.y) : null,
-    fire: r > FIRE, sprint: l > SPRINT, swap: false,
+    fire: r > FIRE, sprint: l > SPRINT && r <= DEAD_ZONE, swap: false,
   };
 }
 
 export class Controls {
   constructor(pad, knobL, knobR) {
     this.pad = pad;
-    this.sticks = [{ el: knobL, id: null, x: 0, y: 0 }, { el: knobR, id: null, x: 0, y: 0 }];
+    this.sticks = [{ el: knobL, max: FOLLOW[0], id: null, x: 0, y: 0 }, { el: knobR, max: FOLLOW[1], id: null, x: 0, y: 0 }];
     this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.swap = false;
     pad.addEventListener('pointerdown', e => this.down(e));
     pad.addEventListener('pointermove', e => this.move(e));
@@ -38,9 +46,8 @@ export class Controls {
 
   drag(s, e) {
     let dx = e.clientX - s.ox, dy = e.clientY - s.oy;
-    const l = Math.hypot(dx, dy), max = RING * FOLLOW;
-    // Pushed well past the ring, the stick follows the thumb
-    if (l > max) { const k = 1 - max / l; s.ox += dx * k; s.oy += dy * k; dx -= dx * k; dy -= dy * k; }
+    const l = Math.hypot(dx, dy), { shift } = follow(l, s.max);
+    if (shift) { const k = shift / l; s.ox += dx * k; s.oy += dy * k; dx -= dx * k; dy -= dy * k; }
     s.x = dx / RING; s.y = dy / RING;
     const shown = Math.min(1, RING * 1.2 / (Math.hypot(dx, dy) || 1));
     s.el.style.transform = `translate(${s.ox}px,${s.oy}px)`; s.el.style.opacity = 1;

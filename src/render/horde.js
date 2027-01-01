@@ -1,5 +1,6 @@
 // Draws every zombie in one call. Limbs are animated on the graphics chip from a few numbers each.
 import * as THREE from '../../vendor/three.module.min.js';
+import { seenZombie } from '../rules/day.js';
 import { DEAD, FREE } from '../rules/horde.js';
 import { Builder, flatMat } from './kit.js';
 
@@ -63,13 +64,14 @@ export class HordeView {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
+    this.at = { x: 0, z: 0 };
     this.seeds = new Float32Array(cap).fill(-1);
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.fall = new THREE.Quaternion();
     this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
   }
 
-  update(h) {
-    const a = this.anim.array;
+  update(day) {
+    const h = day.horde, at = this.at, a = this.anim.array;
     let n = 0;
     // Living and fallen zombies are packed to the front, so empty slots cost nothing
     for (let i = 0; i < h.cap; i++) {
@@ -80,7 +82,8 @@ export class HordeView {
       if (this.seeds[n] !== h.seed[i]) { this.seeds[n] = h.seed[i]; SHIRTS[Math.floor(h.seed[i] * 7) % SHIRTS.length].toArray(this.shirt.array, n * 3); this.shirt.needsUpdate = true; }
       this.q.setFromAxisAngle(this.up, h.yaw[i]);
       if (dead) this.q.premultiply(this.fall.setFromAxisAngle(this.v.set(h.fallX[i], 0, h.fallZ[i]).normalize(), h.fall[i]));
-      this.v.set(h.x[i], h.y[i] + dead * 0.16 * h.size[i] - sink * 0.5, h.z[i]);
+      seenZombie(day, i, at);
+      this.v.set(at.x, h.y[i] + dead * 0.16 * h.size[i] - sink * 0.5, at.z);
       this.mesh.setMatrixAt(n++, this.m.compose(this.v, this.q, this.s.setScalar(h.size[i])));
     }
     this.mesh.count = n;
