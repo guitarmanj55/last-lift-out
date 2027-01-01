@@ -1,6 +1,13 @@
 // Shared helpers: merged box models, canvas textures, small maths.
 import * as THREE from '../../vendor/three.module.min.js';
 
+// Three.js works out every lamp for every pixel, even one the lamp can't reach, and that was 40% of each frame.
+// Skipping those looks the same. The moon (after the split) reaches everything. tests/heat.test.js guards this.
+{
+  const MOON = '#if ( NUM_DIR_LIGHTS > 0 )', [near, ...rest] = THREE.ShaderChunk.lights_fragment_begin.split(MOON);
+  THREE.ShaderChunk.lights_fragment_begin = [near.replaceAll('RE_Direct( directLight', 'if ( directLight.visible ) RE_Direct( directLight'), ...rest].join(MOON);
+}
+
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const pick = a => a[(Math.random() * a.length) | 0];
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

@@ -8,7 +8,7 @@ import { Fx } from './fx.js';
 import { HeroView } from './hero.js';
 import { HordeView } from './horde.js';
 import { Builder, clamp, flatMat } from './kit.js';
-import { QUALITY } from './quality.js';
+import { QUALITY, START } from './quality.js';
 
 export class View {
   constructor(canvas) {
@@ -22,7 +22,8 @@ export class View {
     this.hero = new HeroView(this.scene); this.fx = new Fx(this.scene);
     this.at = { x: 0, z: 0 }; this.shake = 0; this.time = 0; this.barrels = [];
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2); this.point = new THREE.Vector3(); this.ndc = new THREE.Vector2();
-    this.setQuality(0);
+    this.stale = true; // the picture needs drawing again, even on a still screen
+    this.setQuality(START);
     window.addEventListener('resize', () => this.resize());
   }
 
@@ -32,6 +33,7 @@ export class View {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.level].sharp));
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
+    this.stale = true;
   }
 
   setDay(day) {
@@ -46,7 +48,7 @@ export class View {
       this.barrelGeo = b.build(); this.barrelMat = flatMat();
     }
     this.barrels = day.barrels.map(b => { const m = new THREE.Mesh(this.barrelGeo, this.barrelMat); m.position.set(b.x, 0, b.z); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; });
-    this.fx.clearStains(); this.shake = 0;
+    this.fx.clearStains(); this.shake = 0; this.stale = true;
     Object.assign(this.at, this.goal(day, seenHero(day)));
   }
 
@@ -56,7 +58,7 @@ export class View {
 
   /** dt is real time for the camera and rain; simDt slows with the game. */
   draw(day, events, dt, simDt = dt) {
-    this.time += dt;
+    this.time += dt; this.stale = false;
     for (const e of events) { this.shake = Math.min(1, this.shake + this.fx.show(e)); if (e.type === 'shot') this.hero.recoil = 1; if (e.type === 'gold') this.fx.gold(day.hero.x, day.hero.z);
       if (e.type === 'roof') Object.assign(this.at, this.goal(day, seenHero(day)));
       if (e.type === 'bombed') { for (const [x, z] of [[0, 0], [-5, -4], [6, -3], [-3, 3], [4, 4]]) this.fx.boom(day.hero.x + x, day.hero.z + z); this.shake = 1; }

@@ -13,6 +13,7 @@ Design: `docs/superpowers/specs/2026-12-31-last-lift-out-design.md`. Build plan:
 - Landscape only; storage keys and caches start `last-lift-out`
 - Not published, no GitHub repo: ask Oli first
 
+- Keep the phone cool: 60 fps doesn't mean cool. A screen where nothing moves draws nothing (set `view.stale` to draw it once), and every extra light is paid for by every pixel it reaches
 - Firing always beats sprinting, a top-up reload gives way to firing, and things are drawn with `seenHero`/`seenZombie` so uneven frames still glide. Breaking any of these made aiming feel much worse than the first build
 
 ## Commands (use the Bash tool)
@@ -28,6 +29,7 @@ Design: `docs/superpowers/specs/2026-12-31-last-lift-out-design.md`. Build plan:
 - 2027-01-01: Sound rebuilt after Oli said the rain was white noise (it was): `src/synth.js` makes every sound as samples, tested without ears; `src/audio.js` places them and caps them at 16. Never use plain filtered noise as a background
 - 2027-01-01: Part D, Tasks 9 and 10 built: Downtown (`src/data/downtown.js`, daily wrecks from `layOut`), pathfinding by one shared field, parts, clock, tower lift, roof, chopper (`src/rules/quest.js`, `src/data/roof.js`, `src/render/escape.js`). A bot that rushes the roof at about 1:30 always died there; one that stayed out 7 minutes escaped 3 days of 4 with full gold and never with none, so keep those numbers (measured before Task 11). Oli said go on to the guns and leave the sound as it is
 - 2027-01-01: Task 11 built: five guns and two burst guns (`src/data/guns.js`), 6 crates a day, gun cards (`with` in `src/data/cards.js`), starting guns unlocked by 150 kills (`src/rules/guns.js`), fire, oil, shocks and blasts (`src/rules/effects.js`), puddles, gun picker on the morning screen. You start with one gun; the other comes from a crate. The roof gives 0.3 XP, sends more runners and tops out at 160, because bots doubled their level up there. Chain Reaction was in every winning bot day, so a blast lights only the nearest zombie, half the time, for 25 damage; still the strongest card, so look at it first in Task 12. Waiting for Oli's play check of Part D, then Part E
+- 2027-01-01: Oli's phone got very hot after two days in the game. The heat is pixels times lights, not zombies, shadows or glows. Three fixes: play starts at 1.5x sharpness (`START` in `src/render/quality.js`; 2x is still on the Speed test's quality button), lamps skip pixels they can't reach (shader patch in `src/render/kit.js`, same picture), and menus, cards and the night screen keep a still picture (`view.stale`, `settle` in `src/main.js`; before, they drew 60 times a second). Drawing takes about half the time on the laptop (18.1 to 8.6 ms). Heat on the phone not rechecked yet. If still hot, next: simpler road shading (about 35% less before these fixes), then a 30 fps choice
 
 ## Backlog
 - The build plan from Task 12 on. Then Docks, Hospital, 666 Mode, daily city, challenges, other survivors

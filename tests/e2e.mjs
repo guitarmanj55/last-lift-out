@@ -29,6 +29,14 @@ async function play(page, { check }) {
   await page.waitForFunction(() => window.debug?.day);
   await page.waitForTimeout(400);
   await shot(page, 'menu');
+  // A screen where nothing happens must leave the graphics chip alone, or the phone gets hot
+  const draws = async (ms) => { const n = () => page.evaluate(() => window.debug.view.renderer.info.render.frame), from = await n(); await page.waitForTimeout(ms); return await n() - from; };
+  let drawn = await draws(1000);
+  check('the menu keeps one still picture', drawn === 0, String(drawn));
+  await page.setViewportSize({ width: 874, height: 380 });
+  await page.waitForTimeout(300);
+  check('a new screen size draws it again', await page.evaluate(() => !window.debug.view.stale && document.getElementById('view').height === Math.floor(380 * window.debug.view.renderer.getPixelRatio())));
+  await page.setViewportSize({ width: 874, height: 402 });
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
   const state = () => page.evaluate(() => { const { day: d, mode, controls } = window.debug; return { mode, t: d.t, x: d.hero.x, stamina: d.hero.stamina, kills: d.kills, gun: d.guns[d.gunIx].id, dayNo: d.dayNo, sticks: controls.sticks.map((s) => [s.id, s.x, s.y]) }; });
@@ -74,6 +82,8 @@ async function play(page, { check }) {
   await page.waitForTimeout(300);
   s = await state();
   check('carrying on adds no lost time', s.mode === 'play' && s.t - before.t < 0.8, JSON.stringify([before.t, s.t]));
+  drawn = await draws(1000);
+  check('carrying on moves the picture again', drawn > 5, String(drawn));
 
   await page.evaluate(() => { const { day } = window.debug; day.guns[1] = { id: 'shotgun', ammo: 6, spare: 24, reloading: 0 }; });
   await page.waitForTimeout(150);

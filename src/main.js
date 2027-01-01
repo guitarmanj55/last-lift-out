@@ -107,12 +107,14 @@ function endDay(bombed = false) {
   setTimeout(() => { if (game.mode === 'falling') show(); }, 900);
 }
 
-let prev = 0;
+const SETTLE = 1.2;
+let prev = 0, settle = 0; // seconds left to draw after something happens, so blood lands and gold fades behind the cards
 function loop(now) {
   requestAnimationFrame(loop);
   const ms = now - prev; prev = now;
   // A hidden or paused game stands still; the time away is never played
-  if (ms <= 0 || document.hidden || game.mode === 'paused') return;
+  if (ms <= 0 || document.hidden) return;
+  if (game.mode === 'paused') { if (game.view.stale) game.view.draw(game.day, [], 0); return; }
   const dt = Math.min(frameSeconds(ms), 4 / 60), { day } = game;
   let simDt = dt;
   if (game.slow > 0) { game.slow -= dt; simDt *= 0.12; }
@@ -128,7 +130,9 @@ function loop(now) {
   const events = takeEvents(day);
   react(events); sound.play(events);
   if (game.mode === 'play') sound.scene(day, simDt);
-  game.view.draw(day, events, dt, simDt);
+  // Menus and cards sit on a still picture: drawing the city behind them only heated the phone
+  settle = events.length ? SETTLE : settle - dt;
+  if (game.mode === 'play' || game.mode === 'falling' || settle > 0 || game.view.stale) game.view.draw(day, events, dt, simDt);
   const hurt = $('hurt'), o = Number(hurt.style.opacity);
   if (o > 0) hurt.style.opacity = Math.max(0, o - dt * 3);
   if (game.mode === 'play') game.debug?.frame(ms);
@@ -151,7 +155,7 @@ $('collectionBack').onclick = () => game.setMode('menu');
 $('pauseBtn').onclick = () => game.pause();
 $('gunBtn').onclick = () => { game.controls.swap = true; };
 $('healBtn').onclick = () => { game.controls.heal = true; };
-document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); else game.view.stale = true; });
 window.addEventListener('blur', () => game.pause());
 window.addEventListener('pagehide', () => game.pause());
 portrait.addEventListener('change', () => { if (portrait.matches) game.pause(); });

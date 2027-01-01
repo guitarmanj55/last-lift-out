@@ -285,6 +285,7 @@ Write clean code, using the street test as reference rather than as a base.
 - **Target on iPhone 16 Pro:** 60 fps on average with 200 zombies, and the slowest 1% of frames no lower than 40 fps
 - **Laptop:** 58 fps average with 200 zombies, with the slowest 1% at 30
 - **Oli's iPhone, 150 zombies, street test:** 60 fps average with everything on, and the slowest 1% at 56. It was the same at the end of the 40-second test. **200 zombies and longer play are not yet measured on the phone**
+- **Heat, 2027-01-01:** two days of play at 2x sharpness made the phone very hot, so play now starts at 1.5x and still screens draw nothing. Not yet rechecked on the phone
 - An earlier screenshot showed 27 fps. Low Power Mode's 30 fps limit is the likely cause, but this wasn't confirmed
 - Early in the build, measure 200 and 300 zombies on the phone, and 15 minutes of play for heat. If the game misses the target, reduce sharpness, then shadow detail, then horde size
 - The game must also play properly at a steady 30 fps, because Low Power Mode limits it to that. Game speed never depends on frame rate
