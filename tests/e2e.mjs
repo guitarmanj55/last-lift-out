@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Two halves that can run side by side: `node tests/e2e.mjs controls` and `node tests/e2e.mjs cards`. No name runs both, one after the other
-const PART = process.argv[2], PORT = PART === 'cards' ? 9151 : 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Three parts that can run side by side: `node tests/e2e.mjs controls`, `cards` or `race`. No name runs all, one after the other
+const PART = process.argv[2], PORT = PART === 'cards' ? 9151 : process.argv[2] === 'race' ? 9152 : 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -26,7 +26,7 @@ async function play(page, { check }) {
   await shot(page, 'speed-menu');
   await page.setViewportSize({ width: 874, height: 402 });
   await page.goto(`${BASE}?debug=1`);
-  await page.waitForFunction(() => window.debug);
+  await page.waitForFunction(() => window.debug?.day);
   await page.waitForTimeout(400);
   await shot(page, 'menu');
   const cdp = await page.context().newCDPSession(page);
@@ -98,10 +98,10 @@ async function play(page, { check }) {
 async function cards(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.goto(`${BASE}?debug=1`);
-  await page.waitForFunction(() => window.debug);
+  await page.waitForFunction(() => window.debug?.day);
   await page.evaluate(() => window.debug.save.endDay({ t: 1, kills: 0 }));
   const day = await page.evaluate(() => window.debug.save.data.dayNo);
-  await page.evaluate(() => { window.debug.newDay(); window.debug.setMode('play'); });
+  await page.evaluate(() => { window.debug.begin(); });
   const offer = (ids) => page.evaluate((list) => { const { day } = window.debug; day.target = 0; day.choices.push('level'); return new Promise((ok) => { const wait = () => { if (document.getElementById('choice').hidden) { requestAnimationFrame(wait); return; } if (list) { day.offer = list; window.debug.choice.draw(); } const card = document.querySelector('[data-card]'); card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); card.click(); ok(day.phase); }; wait(); }); }, ids);
   check('a tap the moment the cards appear chooses nothing', await offer(['hairTrigger', 'thickSkin', 'glassCannon']) === 'choice');
   await page.waitForTimeout(600);
@@ -128,7 +128,52 @@ async function cards(page, { check }) {
   check('the gold card survives a sudden close', (await page.getAttribute('[data-gold=thickSkin] .foot', 'aria-label')) === `Level ${before + 1} of 5`);
   await shot(page, 'collection');
   await page.tap('#collectionBack');
-  check('the day number is kept too', (await page.textContent('#play')) === `Start day ${day}`);
+  check('the day number is kept too', (await page.textContent('#play')) === `Carry on day ${day}`);
+}
+
+// Race yesterday, meet your old body, and carry on after the app closes
+async function race(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  const day = await page.evaluate(() => {
+    const g = window.debug;
+    g.save.endDay({ t: 60, kills: 30, score: 300, parts: 0, timeline: Array.from({ length: 13 }, (_, i) => i * 20), cards: { hotLoads: 1 }, fellAt: { x: 30, z: 2 }, escaped: false });
+    g.begin(); g.day.target = 0; g.day.xp = -1e9; g.day.points = 100;
+    return g.day.dayNo;
+  });
+  await page.waitForTimeout(1200);
+  check('the live comparison shows', /^\+\d+ on yesterday$/.test(await page.textContent('#race')), await page.textContent('#race'));
+  await page.evaluate(() => { const { day } = window.debug, h = day.horde, i = day.oldBody; h.x[i] = h.px[i] = day.hero.x + 5; h.z[i] = h.pz[i] = day.hero.z; h.speed[i] = 0; day.points = 0; day.target = 25; });
+  await page.waitForTimeout(3500);
+  check('falling behind shows too', /^−\d+ on yesterday$/.test(await page.textContent('#race')), await page.textContent('#race'));
+  await shot(page, 'old-body');
+  await page.evaluate(() => { const { day } = window.debug; day.target = 0; day.hero.hp = 100; day.horde.hp[day.oldBody] = 1; day.barrels.forEach((b) => { b.gone = true; b.back = 1e9; }); day.horde.x[day.oldBody] = day.hero.x + 4; });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 720, y: 280, id: 9 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 772, y: 280, id: 9 }] });
+  await page.waitForFunction(() => window.debug.day.today.hotLoads === 1, null, { timeout: 5000 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  check('the old body gives a card back and says so', (await page.textContent('#note')) === 'Your old body gave back Hot Loads');
+  await shot(page, 'gave-back');
+  await page.evaluate(() => { window.debug.day.points = 400; });
+  await page.locator('#choice').waitFor();
+  check('passing yesterday opens a free choice', (await page.textContent('#levelNo')) === 'Past yesterday');
+  await shot(page, 'past');
+  const look = () => page.evaluate(() => { const { day: d } = window.debug; return JSON.stringify([document.getElementById('plates').textContent, d.t, d.points, d.today, d.hero.x, d.redrawsUsed]); });
+  const before = await look();
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  check('after closing, the first screen offers to carry on', (await page.textContent('#play')) === `Carry on day ${day}`);
+  await page.tap('#play');
+  await page.locator('#choice').waitFor();
+  check('the same cards and the same day are waiting', (await look()) === before, `${before} ${await look()}`);
+  await page.waitForTimeout(450);
+  await page.tap('#skip');
+  await page.evaluate(() => { const d = window.debug.day; d.xp = -1e9; d.hero.hp = 1; d.target = 200; });
+  await page.locator('#dead').waitFor({ timeout: 30000 });
+  await page.goto(BASE);
+  check('a finished day cannot be carried on', (await page.textContent('#play')) === `Start day ${day + 1}`);
 }
 
 const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
@@ -143,9 +188,9 @@ await runPhoneCheck({
     { name: 'pause', open: async (page) => { await start(page); await page.click('#pauseBtn'); }, overlay: '#paused' },
     { name: 'died', path: '/?debug=1', overlay: '#dead', open: async (page) => {
       await start(page);
-      await page.evaluate(() => { const d = window.debug.day; d.target = 200; d.hero.hp = 1; });
+      await page.evaluate(() => { const d = window.debug.day; d.target = 200; d.hero.hp = 1; d.xp = -1e9; });
       await page.locator('#dead').waitFor({ timeout: 30000 });
     } },
   ],
-  flow: async (page, ctx) => { if (PART !== 'cards') { await shell(page, ctx); await play(page, ctx); } if (PART !== 'controls') await cards(page, ctx); },
+  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'race') await race(page, ctx); },
 });

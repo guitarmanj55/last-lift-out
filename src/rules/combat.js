@@ -1,7 +1,7 @@
 // Shots, damage and explosions.
 import { GUNS } from '../data/guns.js';
 import { KINDS, ZOMBIES } from '../data/zombies.js';
-import { gainXp } from './cards.js';
+import { gainXp, returnCard } from './cards.js';
 import { rayStop } from './city.js';
 import { ALIVE, DEAD } from './horde.js';
 
@@ -35,8 +35,10 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0 }) {
   h.fallTo[i] = Math.PI / 2 + (up > 5 ? Math.PI * 2 : 0);
   day.alive--; day.kills++;
   day.hero.stamina = Math.min(day.hero.maxStamina, day.hero.stamina + day.stats.breath);
+  day.points += ZOMBIES[kind].points;
   gainXp(day, ZOMBIES[kind].xp);
   day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0 });
+  if (kind === 'old') returnCard(day);
   return true;
 }
 

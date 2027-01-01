@@ -4,11 +4,14 @@ import { STREET } from './data/street.js';
 import { View } from './render/view.js';
 import { skipCard } from './rules/cards.js';
 import { advance, createDay, takeEvents } from './rules/day.js';
+import { restoreDay, snapshotDay } from './rules/resume.js';
+import { dayResult } from './rules/score.js';
 import { openSave } from './save.js';
 import { frameSeconds } from './timing.js';
 import { Choice } from './ui/choice.js';
 import { drawCollection } from './ui/collection.js';
-import { clock, drawHud } from './ui/hud.js';
+import { cardById } from './data/cards.js';
+import { clock, drawHud, showNote, versus } from './ui/hud.js';
 import { Controls } from './ui/input.js';
 
 const $ = id => document.getElementById(id);
@@ -18,14 +21,28 @@ let storage = null;
 try { storage = localStorage; } catch { /* blocked: the game still plays, and says so */ }
 const save = openSave(storage);
 
+/** What a day needs from the save. */
+const given = () => { const { best, yesterday } = save.data.city.downtown; return { city: STREET, gold: save.data.gold, yesterday, best }; };
+
 const game = {
   view: new View($('view')), controls: new Controls($('pad'), $('stickL'), $('stickR')),
   save, day: null, mode: 'menu', slow: 0, debug: null,
+  live: false, // a real day is under way: worth keeping, and it counts when it ends
 
-  newDay() {
-    game.day = createDay({ seed: Date.now() >>> 0, dayNo: save.data.dayNo, gold: save.data.gold, city: STREET });
-    game.view.setDay(game.day);
+  setDay(day, live) {
+    game.day = day; game.live = live;
+    game.view.setDay(day);
     game.slow = 0; game.controls.release();
+  },
+  newDay() { game.setDay(createDay({ ...given(), seed: Date.now() >>> 0, dayNo: save.data.dayNo }), false); },
+  begin() { game.newDay(); game.live = true; game.setMode('play'); game.keepDay(); },
+  /** Keeps the day so far, in case the phone closes the game. */
+  keepDay() { if (game.live && game.day.phase !== 'dead') save.saveDay(snapshotDay(game.day)); },
+  /** The first screen, with any day still in progress ready to carry on. */
+  home() {
+    const kept = save.loadDay(), day = kept?.dayNo === save.data.dayNo ? restoreDay(kept, given()) : null;
+    if (day) game.setDay(day, true); else { save.clearDay(); game.newDay(); }
+    game.setMode('menu');
   },
   /** menu, collection, play, choice, paused or dead */
   setMode(mode) {
@@ -39,18 +56,19 @@ const game = {
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
   startSound() { sound.start(); },
-  pause() { if (game.mode === 'play') game.setMode('paused'); },
+  pause() { game.keepDay(); if (game.mode === 'play') game.setMode('paused'); },
 };
 
 const choice = new Choice({
   firstGold: () => Object.keys(save.data.gold).length === 0,
   keepGold(id) { save.addGold(id); navigator.storage?.persist?.().catch(() => {}); },
-  done(wasGold) { sound.start(); game.setMode('play'); if (wasGold) game.slow = 0.6; },
+  changed() { game.keepDay(); },
+  done(wasGold) { sound.start(); game.keepDay(); game.setMode('play'); if (wasGold) game.slow = 0.6; },
 });
 game.choice = choice;
 
 function drawMenu() {
-  $('play').textContent = `Start day ${save.data.dayNo}`;
+  $('play').textContent = `${game.live ? 'Carry on' : 'Start'} day ${save.data.dayNo}`;
   const note = { blocked: "Saving isn't working on this phone, so gold cards won't be kept.", recovered: 'Your last save was damaged, so the copy before it was used.' }[save.status];
   $('saveNote').hidden = !note; $('saveNote').textContent = note ?? '';
 }
@@ -61,17 +79,21 @@ function react(events) {
     if (e.type === 'bite') $('hurt').style.opacity = 0.9;
     if (e.type === 'kill') kills++;
     if (e.type === 'boom') game.slow = 0.07;
+    if (e.type === 'oldBody') showNote(e.id ? `Your old body gave back ${cardById(e.id).name}` : 'Your old body healed you');
     if (e.type === 'dead') endDay();
   }
   if (kills > 2 && events.some(e => e.type === 'shot')) game.slow = Math.max(game.slow, 0.05);
 }
 
 function endDay() {
-  const { t, kills, dayNo } = game.day, was = save.data.city.downtown.yesterday;
+  const { dayNo, yesterday } = game.day, result = dayResult(game.day), { t, kills, score } = result;
+  // A speed test never counts
+  if (!game.live) { game.home(); return; }
+  game.live = false;
   $('deadTitle').textContent = `Day ${dayNo} is over`;
-  $('deadText').textContent = `${clock(t)} survived, ${kills} kills.${was ? ` Yesterday: ${clock(was.t)}, ${was.kills} kills.` : ''}`;
+  $('deadText').textContent = `${score.toLocaleString('en-GB')} points${yesterday ? `, ${versus(score - yesterday.score).toLowerCase()}` : ''}. ${clock(t)} survived, ${kills} kills.`;
   $('again').textContent = `Start day ${dayNo + 1}`;
-  save.endDay({ t, kills });
+  save.endDay(result);
   game.mode = 'falling'; game.controls.release();
   setTimeout(() => { if (game.mode === 'falling') game.setMode('dead'); }, 900);
 }
@@ -103,9 +125,8 @@ function loop(now) {
   if (game.mode === 'play' && day.phase === 'choice') { game.setMode('choice'); choice.open(day); }
 }
 
-const start = () => { sound.start(); game.newDay(); game.setMode('play'); };
-$('play').onclick = start;
-$('again').onclick = start;
+$('play').onclick = () => { sound.start(); if (game.live) game.setMode('play'); else game.begin(); };
+$('again').onclick = () => { sound.start(); game.begin(); };
 $('carryOn').onclick = () => { sound.start(); game.setMode('play'); };
 $('collectionBtn').onclick = () => { drawCollection(save.data.gold); game.setMode('collection'); };
 $('collectionBack').onclick = () => game.setMode('menu');
@@ -126,7 +147,7 @@ async function openSpeed() {
 // Test builds only: remove the Speed test buttons before release
 for (const b of document.querySelectorAll('.speed')) b.onclick = openSpeed;
 if (new URLSearchParams(location.search).has('debug')) { await openSpeed(); window.debug = game; }
-game.newDay(); game.setMode('menu');
+game.home();
 requestAnimationFrame(loop);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

@@ -16,7 +16,7 @@ export class Debug {
   }
   get day() { return this.game.day; }
 
-  start() { this.game.startSound(); this.results = []; this.game.newDay(); this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
+  start() { this.game.startSound(); this.results = []; this.game.keepDay(); this.game.newDay(); this.test = { i: 0, t: 0, frames: [] }; this.game.setMode('play'); }
 
   /** Walks a loop and shoots the nearest zombie, so every test is comparable. */
   autoplay() {
@@ -37,7 +37,7 @@ export class Debug {
     if (T.t < SECONDS) return;
     this.results.push({ size: SIZES[T.i], ...summary(T.frames) });
     Object.assign(T, { i: T.i + 1, t: 0, frames: [] });
-    if (T.i === SIZES.length) { this.test = null; this.game.newDay(); this.game.setMode('paused'); }
+    if (T.i === SIZES.length) { this.test = null; this.game.home(); }
   }
 
   show(on) { this.box.hidden = !on; if (on) this.draw(); }

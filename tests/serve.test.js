@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { serve, hostFor } from '../scripts/serve.mjs';
 
-const PORT = 9151;
+const PORT = 9159;
 const status = path => new Promise((ok, bad) => request({ port: PORT, host: '127.0.0.1', path }, r => { r.resume(); ok(r.statusCode); }).on('error', bad).end());
 
 test('serves the app but never hidden folders, packages or anything outside it', async t => {

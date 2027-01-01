@@ -38,10 +38,24 @@ export function putZombie(day, kindName, x, z, via = -1) {
   return i;
 }
 
-export function spawnZombie(day) {
+/** Stands yesterday's you near where you fell, but never closer than `least` metres to the hero. */
+export function placeOldBody(day, near, least) {
+  const { hero, city } = day, dx = near.x - hero.x, dz = near.z - hero.z, away = Math.hypot(dx, dz), toward = away > 0.1 ? Math.atan2(dx, dz) : Math.PI / 2;
+  for (let n = 0; n < 48; n++) {
+    // Straight on past where you fell first, then further and further round
+    const a = toward + Math.ceil(n / 2) * (n % 2 ? 1 : -1) * 0.13, r = Math.max(away, least + 0.5), at = { x: hero.x + Math.sin(a) * r, z: hero.z + Math.cos(a) * r };
+    for (const c of city.circles) outOfCircle(at, c, c.r + 0.4);
+    keepInside(city, at, 0.4);
+    if (Math.hypot(at.x - hero.x, at.z - hero.z) < least) continue;
+    day.oldBody = putZombie(day, 'old', at.x, at.z);
+    return;
+  }
+}
+
+export function spawnZombie(day, doors = true) {
   const { rng, city, hero } = day, roll = rng.next(), kind = roll < 0.03 ? 'giant' : roll < 0.24 ? 'runner' : 'walker';
   const near = city.doors.map((d, i) => ({ ...d, i })).filter(d => Math.abs(d.x - hero.x) < 34 && Math.hypot(d.x - hero.x, d.z - hero.z) > 7);
-  if (near.length && rng.next() < 0.3) { const d = rng.pick(near); return putZombie(day, kind, d.x + rng.range(-1, 1), d.z + rng.range(-2, 2), d.i); }
+  if (doors && near.length && rng.next() < 0.3) { const d = rng.pick(near); return putZombie(day, kind, d.x + rng.range(-1, 1), d.z + rng.range(-2, 2), d.i); }
   const { x0, x1 } = city.bounds;
   let side = rng.next() < 0.5 ? -1 : 1;
   if (hero.x + side * (OUT_OF_VIEW + 2) < x0 || hero.x + side * (OUT_OF_VIEW + 2) > x1) side = -side;

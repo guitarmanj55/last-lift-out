@@ -50,6 +50,8 @@ export class Sound {
       else if (e.type === 'kill' || e.type === 'hit') this.hit();
       else if (e.type === 'bite') this.bite();
       else if (e.type === 'level') this.notes([330, 440], 0.07, 0.12);
+      else if (e.type === 'past') this.notes([392, 523, 659, 784], 0.08, 0.16);
+      else if (e.type === 'oldBody') this.notes([294, 392, 494], 0.1, 0.16);
       else if (e.type === 'card') this.notes([392], 0, 0.12);
       else if (e.type === 'gold') this.notes([392, 494, 587, 784, 988], 0.09, 0.2);
       else if (e.type === 'reload' || e.type === 'swap') this.burst(3000, 0.05, 0.12, 0, 'bandpass');

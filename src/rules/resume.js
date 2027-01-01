@@ -1,0 +1,40 @@
+// A day in progress as plain data, so it can be carried on after the phone closes the game.
+import { cardById } from '../data/cards.js';
+import { refreshStats } from './cards.js';
+import { createDay } from './day.js';
+import { ALIVE, placeOldBody, spawnZombie } from './horde.js';
+import { makeRng } from './rng.js';
+
+const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'passed', 'timeline', 'today', 'bursts', 'startGun', 'level', 'xp', 'choices', 'offer', 'offers', 'goldDry', 'redrawsUsed', 'guns', 'gunIx'];
+const HERO = ['x', 'z', 'aim', 'hp', 'stamina', 'winded'];
+const NUMBERS = ['seed', 'dayNo', 't', 'kills', 'points', 'parts', 'level', 'xp', 'offers', 'goldDry', 'redrawsUsed', 'gunIx', 'rng'];
+const AWAY = 14;
+const copyOf = (from, keys) => Object.fromEntries(keys.map(k => [k, structuredClone(from[k])]));
+
+export function snapshotDay(day) {
+  const { horde: h, oldBody: i } = day;
+  return {
+    ...copyOf(day, COPY), rng: day.rng.state, hero: copyOf(day.hero, HERO), barrels: day.barrels.map(b => ({ gone: b.gone, back: b.back })),
+    oldBody: i >= 0 && h.state[i] === ALIVE ? { x: h.x[i], z: h.z[i] } : null,
+  };
+}
+
+const sound = s => Boolean(s && s.hero && NUMBERS.every(k => Number.isFinite(s[k])) && ['x', 'z', 'aim', 'hp', 'stamina'].every(k => Number.isFinite(s.hero[k])) && s.hero.hp > 0
+  && ['timeline', 'choices', 'guns', 'barrels'].every(k => Array.isArray(s[k])) && s.today && s.bursts && s.guns[s.gunIx]
+  && (s.phase === 'play' || (s.phase === 'choice' && Array.isArray(s.offer) && s.offer.length && s.offer.every(cardById))));
+
+/** `given` is what createDay needs besides the snapshot: city, gold, yesterday, best. Returns null if the snapshot can't be used. */
+export function restoreDay(snap, given) {
+  if (!sound(snap)) return null;
+  const s = structuredClone(snap), day = createDay({ ...given, seed: s.seed, dayNo: s.dayNo, gun: s.startGun, body: null }), { hero } = day;
+  Object.assign(day, copyOf(s, COPY)); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
+  s.barrels.forEach((b, i) => { if (day.barrels[i]) Object.assign(day.barrels[i], b); });
+  refreshStats(day);
+  // The new horde has its own dice, so the cards still to come are the same as before
+  day.rng = makeRng(s.rng ^ 0x5bd1e995);
+  if (s.oldBody) placeOldBody(day, s.oldBody, AWAY);
+  const size = day.city.horde(day.t);
+  while (day.alive < size && spawnZombie(day, false) >= 0);
+  day.rng = makeRng(0); day.rng.state = s.rng >>> 0;
+  return day;
+}

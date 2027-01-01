@@ -23,9 +23,9 @@ const plate = (day, id) => {
 };
 
 export class Choice {
-  /** keepGold(id) must save the card; done() runs when no choice is left. */
-  constructor({ keepGold, done, firstGold }) {
-    Object.assign(this, { keepGold, done, firstGold, day: null, openedAt: 0, tooSoon: false, busy: false });
+  /** keepGold(id) must save the card, changed() the day so far; done() runs when no choice is left. */
+  constructor({ keepGold, changed, done, firstGold }) {
+    Object.assign(this, { keepGold, changed, done, firstGold, day: null, openedAt: 0, tooSoon: false, busy: false });
     // A thumb that was firing when the cards came up must not choose one
     $('choice').addEventListener('pointerdown', () => { this.tooSoon = performance.now() - this.openedAt < GUARD_MS; }, true);
     $('plates').addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (b) this.pick(b); });
@@ -40,10 +40,12 @@ export class Choice {
   draw() {
     const { day } = this, left = redrawsLeft(day), gold = day.offer.some(id => cardById(id).type === 'gold');
     this.openedAt = performance.now(); this.tooSoon = false;
-    $('levelNo').textContent = `Level ${day.level - day.choices.length + 1}`;
-    $('goldHint').hidden = !(gold && this.firstGold());
+    const bonus = day.choices[0] === 'bonus';
+    $('levelNo').textContent = bonus ? 'Past yesterday' : `Level ${day.level - day.choices.filter(c => c === 'level').length + 1}`;
+    $('choiceHint').textContent = gold && this.firstGold() ? 'Gold cards are yours forever' : bonus ? 'A free card for beating your last day' : '';
     $('redraw').textContent = `Redraw (${left})`; $('redraw').disabled = left <= 0;
     $('plates').innerHTML = day.offer.map(id => plate(day, id)).join('');
+    this.changed();
   }
 
   pick(button) {
@@ -51,7 +53,7 @@ export class Choice {
     if (!this.ready() || !pickCard(this.day, id)) return;
     if (c.type !== 'gold') { this.next(); return; }
     // Saved before anything is celebrated
-    this.keepGold(id);
+    this.keepGold(id); this.changed();
     this.busy = true;
     button.classList.add('won'); button.querySelector('.next')?.classList.replace('next', 'on');
     setTimeout(() => { this.busy = false; this.next(true); }, GOLD_HOLD_MS);

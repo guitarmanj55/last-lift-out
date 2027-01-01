@@ -92,14 +92,28 @@ export function skipCard(day) {
   day.choices.shift(); nextChoice(day);
 }
 
-export function pickCard(day, id) {
-  if (day.phase !== 'choice' || !day.offer.includes(id)) return false;
+/** Puts a card into play and makes it count at once. */
+function holdCard(day, id) {
   const c = cardById(id), { hero } = day, before = { hp: hero.maxHp, stamina: hero.maxStamina };
   if (c.type === 'burst') day.bursts[id] = BURST_SECONDS;
   else { const own = c.type === 'gold' ? day.gold : day.today; own[id] = (own[id] ?? 0) + 1; }
   refreshStats(day);
   // More maximum health or stamina arrives filled
   hero.hp += Math.max(0, hero.maxHp - before.hp); hero.stamina += Math.max(0, hero.maxStamina - before.stamina);
+}
+
+/** The old body's gift: a normal card you held yesterday, or full health if there is none. */
+export function returnCard(day) {
+  const mine = Object.keys(day.yesterday?.cards ?? {}).filter(id => { const c = cardById(id); return c?.type === 'normal' && day.enabled.includes(id) && held(day, c) < c.max; });
+  const id = mine.length ? day.rng.pick(mine) : null;
+  if (id) holdCard(day, id); else day.hero.hp = day.hero.maxHp;
+  day.events.push({ type: 'oldBody', id });
+}
+
+export function pickCard(day, id) {
+  if (day.phase !== 'choice' || !day.offer.includes(id)) return false;
+  const c = cardById(id);
+  holdCard(day, id);
   if (c.type === 'gold') day.events.push({ type: 'gold', id, level: day.gold[id] });
   else day.events.push({ type: 'card', id });
   day.choices.shift(); nextChoice(day);

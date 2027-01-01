@@ -40,6 +40,10 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #debug table { border-collapse: collapse; } #debug td, #debug th { padding: 1px 14px 1px 0; text-align: left; font-weight: 500; }
 #debug .row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 
+#race { font-size: 17px; font-weight: 700; line-height: 1.3; }
+#race.behind { color: #ff9d8f; }
+#note { position: absolute; left: 50%; top: calc(var(--t) + 52px); transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: rgba(5, 7, 12, .8); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .25s; }
+#note.on { opacity: 1; }
 #xpBar i { background: var(--text); }
 #bursts { color: var(--blue); font-weight: 700; }
 .sheet { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px; padding: var(--t) max(28px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); background: rgba(5, 7, 12, .72); }

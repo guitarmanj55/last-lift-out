@@ -16,13 +16,14 @@ Design: `docs/superpowers/specs/2026-12-31-last-lift-out-design.md`. Build plan:
 
 ## Commands (use the Bash tool)
 - `npm run dev` (port 8150, this computer only), `npm run phone` (also the home Wi-Fi)
-- `npm test` (rules), `npm run e2e` (touch play and offline, port 9150; quicker as two halves side by side: `node tests/e2e.mjs controls` and `node tests/e2e.mjs cards`, the second on 9151; screenshots in `../e2e-kit/out/last-lift-out/`)
+- `npm test` (rules), `npm run e2e` (touch play and offline, port 9150; quicker as three parts side by side: `node tests/e2e.mjs controls`, `cards` and `race`, on 9150 to 9152; screenshots in `../e2e-kit/out/last-lift-out/`)
 - `prototype/` is the first street test, kept on this computer only (git-ignored) as the yardstick for how aiming should feel
 - `?debug=1` or the Speed test button (remove the button before release): speed test at 150/200/300 zombies, speed over time, quality switch, `window.debug`
 
 ## State of play
 - 2026-12-31: Part A built on branch `release-1`: a test street with two guns, sprint, reloading, barrels and a horde growing from 40 to 200. No cards, saving or city yet. First phone check: aiming felt worse than the prototype; fixed 2027-01-01. Second check passed: Oli says shooting is as good as the prototype; iPhone holds 60 fps at 150, 200 and 300 zombies (worst 1%: 48, 59, 56) at 2x sharpness with 1024 shadows. 15-minute heat not measured yet. Part A done
-- 2027-01-01: Part B built: 51 cards (20 on offer, listed in `READY` in `src/data/cards.js`), levelling, permanent save, the lift plate card screen (picked by Oli) and the gold collection. Waiting for Oli's play check: is gold against a card for today a hard choice? Then Part C
+- 2027-01-01: Part B built: 51 cards (20 on offer, listed in `READY` in `src/data/cards.js`), levelling, permanent save, the lift plate card screen (picked by Oli) and the gold collection. Passed: Oli says gold against a card for today is a hard choice, so keep the card numbers
+- 2027-01-01: Part C, Task 7 built: score, live race with yesterday, the past-yesterday card, your old body in the yellow coat, and carrying on a closed day (`src/rules/{score,resume}.js`). Night and morning screens wait for Oli to pick a mock-up
 
 ## Backlog
 - The build plan from Task 4 on. Then Docks, Hospital, 666 Mode, daily city, challenges, other survivors
