@@ -21,7 +21,7 @@ Design: `docs/superpowers/specs/2026-12-31-last-lift-out-design.md`. Build plan:
 - `?debug=1` or the Speed test button (remove the button before release): speed test at 150/200/300 zombies, speed over time, quality switch, `window.debug`
 
 ## State of play
-- 2026-12-31: Part A built on branch `release-1`: a test street with two guns, sprint, reloading, barrels and a horde growing from 40 to 200. No cards, saving or city yet. First phone check: aiming felt worse than the prototype; fixed 2027-01-01. Waiting for the second check (speed at 200 and 300, thumb feel, sprint, heat) before Part B
+- 2026-12-31: Part A built on branch `release-1`: a test street with two guns, sprint, reloading, barrels and a horde growing from 40 to 200. No cards, saving or city yet. First phone check: aiming felt worse than the prototype; fixed 2027-01-01. Second check passed: Oli says shooting is as good as the prototype; iPhone holds 60 fps at 150, 200 and 300 zombies (worst 1%: 48, 59, 56) at 2x sharpness with 1024 shadows. 15-minute heat not measured yet. Part A done; Part B needs Oli's go-ahead
 
 ## Backlog
 - The build plan from Task 4 on. Then Docks, Hospital, 666 Mode, daily city, challenges, other survivors
