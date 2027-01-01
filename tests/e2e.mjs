@@ -55,7 +55,8 @@ async function play(page, { check }) {
   check('both thumbs: the hero moved and killed', s.x > -67 && s.kills > 0, JSON.stringify(s));
   await touch('touchMove', [[150, 180, 1], [765, 278, 2]]);
   await page.waitForTimeout(300);
-  const shotsBefore = await page.evaluate(() => { const { day } = window.debug; window.shots = 0; const push = day.events.push; day.events.push = function (...e) { window.shots += e.filter((x) => x.type === 'shot').length; return push.apply(this, e); }; return window.shots; });
+  // A full magazine, so a reload can't fall inside the count
+  const shotsBefore = await page.evaluate(() => { const { day } = window.debug; day.gun.ammo = 12; day.gun.reloading = 0; window.shots = 0; const push = day.events.push; day.events.push = function (...e) { window.shots += e.filter((x) => x.type === 'shot').length; return push.apply(this, e); }; return window.shots; });
   await page.waitForTimeout(1500);
   const fired = await page.evaluate(() => window.shots);
   check('the gun keeps firing when the left thumb strays past its ring', fired - shotsBefore >= 4, String(fired));
@@ -253,6 +254,9 @@ async function getOut(page, { check }) {
   await shot(page, 'escaped');
   await page.waitForTimeout(450);
   await page.tap('[data-card]');
+  // Closed in the middle of the celebration
+  await page.reload(); await page.waitForFunction(() => window.debug?.day);
+  check('closing during the celebration loses nothing', await page.evaluate(() => window.debug.mode === 'dead' && Object.values(window.debug.save.data.gold).reduce((a, b) => a + b, 0) === 1));
   await page.locator('#dead').waitFor({ timeout: 8000 });
   check('the night says so and keeps the card', (await page.textContent('#deadTitle')) === `Escaped on day ${day}` && await page.evaluate(() => Object.keys(window.debug.save.data.gold).length === 1 && window.debug.save.data.city.downtown.escapedDay > 0));
   const fits = await page.evaluate(() => [...document.querySelectorAll('#dead .plate')].every((e) => e.scrollHeight <= e.clientHeight + 1));
@@ -343,7 +347,15 @@ async function settings(page, { check }) {
   await touch('touchEnd', []);
   check('with thumbs swapped, the right one walks', walked > 1.5, String(walked));
   check('sound off starts no sound', (await now()).ac === undefined || (await now()).ac === 'suspended', String((await now()).ac));
-  await page.tap('#pauseBtn'); await page.tap('#paused .settingsBtn'); await page.tap('[data-key=sound]');
+  // A second finger on the buttons while a thumb holds its stick
+  await page.evaluate(() => { const { day } = window.debug; day.quest.medkits = 1; day.hero.hp = 20; day.horde.state.fill(0); day.alive = 0; });
+  await page.locator('#healBtn').waitFor();
+  const mid = async id => { const b = await page.locator(id).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 2 }; }, thumb = { x: 720, y: 280, id: 1 };
+  await touch('touchStart', [thumb]); await touch('touchStart', [thumb, await mid('#healBtn')]); await page.waitForTimeout(250); await touch('touchEnd', []);
+  check('the medkit works while a thumb holds its stick', await page.evaluate(() => window.debug.day.quest.medkits === 0 && window.debug.day.hero.hp > 20));
+  await touch('touchStart', [thumb]); await touch('touchStart', [thumb, await mid('#pauseBtn')]); await touch('touchEnd', []); await page.waitForTimeout(250);
+  check('and so does Pause, which stays open', (await now()).mode === 'paused');
+  await page.tap('#paused .settingsBtn'); await page.tap('[data-key=sound]');
   await page.waitForFunction(() => window.debug.sound.ac?.state === 'running', null, { timeout: 5000 });
   check('switching sound on starts it from that tap', true);
   await page.tap('#settingsBack');

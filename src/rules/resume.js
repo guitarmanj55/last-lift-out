@@ -23,15 +23,21 @@ export function snapshotDay(day) {
 
 const sound = s => Boolean(s && s.hero && NUMBERS.every(k => Number.isFinite(s[k])) && ['x', 'z', 'aim', 'hp', 'stamina'].every(k => Number.isFinite(s.hero[k])) && s.hero.hp > 0
   && ['gained', 'fresh', 'choices', 'barrels'].every(k => Array.isArray(s[k])) && s.today && s.bursts && ALL_GUNS.includes(s.gun?.id) && Number.isFinite(s.gun.ammo) && Number.isFinite(s.gun.reloading)
-  && (s.phase === 'play' || (s.phase === 'choice' && Array.isArray(s.offer) && s.offer.length && s.offer.every(cardById))));
+  && (s.phase === 'play' || (s.phase === 'escaped' && s.escaped === true) || (s.phase === 'choice' && Array.isArray(s.offer) && s.offer.length && s.offer.every(cardById))));
+
+const searchable = (q, city) => Boolean(q) && ['clock', 'roofClock', 'search', 'searching', 'medkits', 'giant'].every(k => Number.isFinite(q[k])) && ['hides', 'drops', 'alarms'].every(k => Array.isArray(q[k])) && q.hides.length === city.hides.length;
 
 /** `given` is what createDay needs besides the snapshot: city, gold, deck, yesterday. Returns null if the snapshot can't be used. */
 export function restoreDay(snap, given) {
+  try { return rebuild(snap, given); } catch { return null; }
+}
+
+function rebuild(snap, given) {
   const s = structuredClone({ gained: [], fresh: [], roof: false, escaped: false, stood: false, ...snap });
   // From when guns came from crates: keep the one in your hands
   if (!s.gun && Array.isArray(s.guns)) { const { id, ammo, reloading } = s.guns[s.gunIx] ?? {}; s.gun = { id, ammo, reloading }; }
   // A day from before there was anything to search can't be finished
-  if (!sound(s) || (given.city.hides && !s.quest)) return null;
+  if (!sound(s) || (given.city.hides && !searchable(s.quest, given.city))) return null;
   const day = createDay({ ...given, seed: s.seed, dayNo: s.dayNo, body: null }), { hero } = day;
   Object.assign(day, copyOf(s, COPY)); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
   s.barrels.forEach((b, i) => { if (day.barrels[i]) Object.assign(day.barrels[i], b); });

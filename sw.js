@@ -1,9 +1,9 @@
 /* Last Lift Out service worker: works offline once opened online.
-   HTML, the manifest and JS are network-first so updates arrive as soon as you're online;
-   icons and other files are cache-first. Bump CACHE on every release and list every file
-   the app needs in SHELL, or the app breaks offline. Only ever delete this app's own
-   caches ("last-lift-out-"): GitHub Pages shares one origin between all of Oli's apps. */
-var CACHE = "last-lift-out-v11";
+   Every file the game needs is in SHELL and comes from the phone first, so it opens at once on
+   any signal. Those files change only as a whole set, in install: bump CACHE on every release or
+   nobody gets the change. Only ever delete this app's own caches ("last-lift-out-"): GitHub Pages
+   shares one origin between all of Oli's apps. */
+var CACHE = "last-lift-out-v14";
 var SHELL = [
   "./",
   "index.html",
@@ -56,13 +56,16 @@ var SHELL = [
   "vendor/three.module.min.js"
 ];
 
-/* "reload" (install) and "no-cache" (network-first) skip the HTTP cache: GitHub Pages
-   sends max-age=600, so plain fetches could get a copy up to 10 minutes old. */
+/* "reload" skips the HTTP cache: GitHub Pages sends max-age=600, so plain fetches could get a
+   copy up to 10 minutes old. No skipWaiting here: see message. */
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(cache){
     return cache.addAll(SHELL.map(function(u){ return new Request(u, {cache: "reload"}); }));
-  }).then(function(){ return self.skipWaiting(); }));
+  }));
 });
+
+/* The page sends this once all its own files have loaded, so no page gets half of each version. */
+self.addEventListener("message", function(e){ if(e.data === "use-new-version") e.waitUntil(self.skipWaiting()); });
 
 self.addEventListener("activate", function(e){
   e.waitUntil(caches.keys().then(function(keys){
@@ -70,42 +73,14 @@ self.addEventListener("activate", function(e){
   }).then(function(){ return self.clients.claim(); }));
 });
 
-function cacheFirst(req){
-  return caches.match(req).then(function(hit){
-    return hit || fetch(req).then(function(res){
-      // clone() before anything else touches the body, or the cached copy silently never updates
-      if(res.ok){ var copy = res.clone(); caches.open(CACHE).then(function(c){ c.put(req, copy); }); }
-      return res;
-    });
-  });
-}
-function fromCache(req){
-  return caches.match(req, {ignoreSearch: true}).then(function(hit){
-    return hit || (req.mode === "navigate" ? caches.match("index.html") : undefined);
-  });
-}
-/* Slow wifi is common, so after 3 s fall back to the cached copy instead of waiting;
-   the fetch still finishes and refreshes the cache. */
-function networkFirst(req){
-  var net = fetch(new Request(req.url, {cache: "no-cache", credentials: "same-origin"})).then(function(res){
-    if(res.ok){ var copy = res.clone(); caches.open(CACHE).then(function(c){ c.put(req, copy); }); }
-    return res;
-  });
-  var slow = new Promise(function(resolve){ setTimeout(resolve, 3000); }).then(function(){
-    return fromCache(req).then(function(hit){ return hit || net; });
-  });
-  return Promise.race([net, slow]).catch(function(){
-    return fromCache(req).then(function(hit){ return hit || Response.error(); });
-  });
+function kept(what){
+  return caches.open(CACHE).then(function(c){ return c.match(what, {ignoreSearch: true}); });
 }
 
 self.addEventListener("fetch", function(e){
   var req = e.request;
-  if(req.method !== "GET") return;
-  var url = new URL(req.url);
-  if(url.origin === location.origin){
-    var p = url.pathname;
-    if(req.mode === "navigate" || p.endsWith(".html") || p.endsWith(".webmanifest") || p.endsWith(".js") || p.endsWith(".css")) e.respondWith(networkFirst(req));
-    else e.respondWith(cacheFirst(req));
-  }
+  if(req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(kept(req).then(function(hit){ return hit || fetch(req); }).catch(function(){
+    return (req.mode === "navigate" ? kept("index.html") : Promise.resolve()).then(function(hit){ return hit || Response.error(); });
+  }));
 });

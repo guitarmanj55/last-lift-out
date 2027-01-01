@@ -90,8 +90,8 @@ export class Sound {
   }
 
   burst(freq, len, vol, thump = 0, type = 'lowpass') {
-    const ac = this.ac;
-    if (!ac) return;
+    const { ac } = this;
+    if (ac?.state !== 'running') return;
     const t = ac.currentTime, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     n.buffer = this.noise; f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * 0.15, t + len);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
@@ -105,8 +105,8 @@ export class Sound {
   }
   /** Soft bell notes, one after another. */
   notes(list, gap, vol) {
-    const ac = this.ac;
-    if (!ac) return;
+    const { ac } = this;
+    if (ac?.state !== 'running') return;
     list.forEach((f, i) => {
       const t = ac.currentTime + i * gap;
       for (const [k, v] of [[1, vol], [2.01, vol * 0.35]]) {

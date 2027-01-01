@@ -64,6 +64,7 @@ export function openSave(storage) {
       if (good) { data = good; lastGood = a.data ? main : old; status = a.data ? 'ok' : 'recovered'; }
       if (a.bad || (b.bad && !good)) {
         try { storage.setItem(`${KEY}:damaged`, a.bad ? main : old); } catch { if (!good) lock(); }
+        if (!good && !locked) status = 'damaged';
       }
     }
   } catch { lock(); }
@@ -81,7 +82,7 @@ export function openSave(storage) {
 
   const save = {
     get data() { return data; },
-    /** fresh, ok, recovered, or blocked (nothing is being kept) */
+    /** fresh, ok, recovered, damaged (nothing could be read), or blocked (nothing is being kept) */
     get status() { return status; },
     addGold(id) {
       if (!GOLD.has(id)) return;
@@ -124,14 +125,17 @@ export function openSave(storage) {
       const bytes = new TextEncoder().encode(JSON.stringify(data)), body = btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
       return `LLO1.${body}.${checksum(body)}`;
     },
-    /** Replaces everything with a backup. Returns false, changing nothing, if the code isn't right. */
+    /** Replaces everything with a backup. Returns false, changing nothing, if the code isn't right or won't fit (status is then blocked). */
     importCode(text) {
       const m = /^LLO1\.([\w-]+)\.([0-9a-f]{8})$/.exec(String(text).replace(/\s+/g, ''));
       if (locked || !m || checksum(m[1]) !== m[2]) return false;
       let found;
       try { found = read(new TextDecoder().decode(Uint8Array.from(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)))); } catch { return false; }
       if (!found.data) return false;
-      data = found.data; write(); save.clearDay();
+      const before = data;
+      data = found.data; write();
+      if (status === 'blocked') { data = before; return false; }
+      save.clearDay();
       return true;
     },
   };
