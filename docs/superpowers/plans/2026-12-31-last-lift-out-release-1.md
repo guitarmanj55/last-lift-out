@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build all of Downtown as an offline iPhone home-screen game: a 12-minute day of searching, card choices and a roof escape, where gold cards are permanent and every new day races the last.
+**Goal:** Build all of Downtown as an offline iPhone home-screen game: a 12-minute day of searching, card choices and a roof escape by chopper, where gold cards are permanent and every new day races the last.
 
 **Architecture:** A pure, seeded rules engine (`src/rules/`) steps a plain `day` object at 60 Hz and emits events. The renderer, HUD and sound only read the day and its events. One save module owns everything that outlives a day.
 
@@ -258,7 +258,9 @@ test('one path field takes under 4 ms on average', () => {});
 - [ ] **Step 3:** Build the six areas from the spec. No building south of a street may hide the hero: keep it low, or fade it when the hero is behind it. Join still objects into one mesh per 40 m block and draw only nearby blocks
 - [ ] **Step 4:** Check screenshots of all six areas at 874 × 402. Run `npm test`. Commit: `Downtown`
 
-### Task 10: Parts, clock, lift and roof
+### Task 10: Parts, clock, tower lift, roof and chopper
+
+The 4 parts open the tower lift up to the roof. The rescue itself is a chopper (Oli, 2027-01-01): it arrives when the roof clock runs out.
 
 **Files:** create `src/rules/quest.js`; modify `src/rules/{day,horde}.js`, `src/ui/hud.js`, `src/render/*.js`; test `tests/quest.test.js`
 

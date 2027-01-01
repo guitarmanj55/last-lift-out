@@ -6,7 +6,7 @@ Choices marked **(call)** were made while writing this, not by Oli. Numbers are 
 
 ## 1. What it is and why
 
-A top-down zombie shooter for iPhone, inspired by Street Trash III: Dezombifier, the console game inside GTA 6. You search a dark city for lift parts, build a character from upgrade cards, and escape from a roof. When you die, a new day begins.
+A top-down zombie shooter for iPhone, inspired by Street Trash III: Dezombifier, the console game inside GTA 6. You search a dark city for lift parts, build a character from upgrade cards, and escape from a roof by chopper. When you die, a new day begins.
 
 What pulled Oli back into Street Trash was that **some cards were permanent**, and that **each new day was a chance to beat the last run**. Everything here serves that. If a feature doesn't make the next day more tempting, it can wait.
 
@@ -38,8 +38,8 @@ What pulled Oli back into Street Trash was that **some cards were permanent**, a
 |---|---|---|
 | Morning | under 10 seconds | See yesterday's result, choose a starting gun, go |
 | The search | up to 10 minutes | Find 4 lift parts, level up, choose cards |
-| The lift | within the same 10 minutes | Carry all 4 parts to the tower |
-| The roof | 2 minutes | Hold out until the lift arrives |
+| The tower lift | within the same 10 minutes | Carry all 4 parts to the tower to get up to the roof |
+| The roof | 2 minutes | Hold out until the chopper arrives: the last lift out |
 | Night | a few seconds | Escaped or dead: results, records, next day |
 
 The clock pauses while you choose a card. If the 10 minutes run out before you reach the roof, the city is bombed and the day ends. **(call: shorter than Street Trash's 18 + 6 minutes, to suit a phone)**
