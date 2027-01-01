@@ -46,6 +46,8 @@ const game = {
   home() {
     const kept = save.loadDay(), day = kept?.dayNo === save.data.dayNo ? restoreDay(kept, given()) : null;
     if (day) game.setDay(day, true); else { save.clearDay(); game.newDay(); }
+    // Closed while the escape card was celebrated: finish that day now
+    if (day?.phase === 'escaped') { endDay(); return; }
     game.setMode('menu');
   },
   /** menu, collection, settings, play, choice, paused or dead */
@@ -56,7 +58,8 @@ const game = {
     if (mode !== 'play') game.controls.release();
     game.controls.active = mode === 'play';
     if (mode === 'menu') drawMorning(save, game.live ? { t: game.day.t, score: scoreOf(game.day) } : null);
-    sound.pause(mode === 'paused');
+    // Settings opened from Pause stays as quiet as Pause
+    if (mode !== 'settings') sound.pause(mode === 'paused');
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
   startSound() { sound.start(); },
@@ -162,8 +165,11 @@ $('shelf').onclick = e => { const id = e.target.closest('[data-tile]')?.dataset.
 $('collectionBack').onclick = () => game.setMode('menu');
 for (const b of document.querySelectorAll('.settingsBtn')) b.onclick = () => { const from = game.mode; game.setMode('settings'); settings.open(from); };
 $('switches').addEventListener('click', () => sound.start()); // a tap, as iOS needs
-$('pauseBtn').onclick = () => game.pause();
-$('healBtn').onclick = () => { game.controls.heal = true; };
+// Not click: a second finger gets none while a thumb holds a stick
+$('pauseBtn').addEventListener('pointerdown', () => game.pause());
+$('healBtn').addEventListener('pointerdown', () => { game.controls.heal = true; });
+// A phone call stops the sound; the next touch brings it back
+$('pad').addEventListener('pointerdown', () => sound.start());
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); else game.view.stale = true; });
 window.addEventListener('blur', () => game.pause());
 window.addEventListener('pagehide', () => game.pause());
@@ -179,4 +185,11 @@ if (new URLSearchParams(location.search).has('debug')) { await openSpeed(); wind
 game.home();
 requestAnimationFrame(loop);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+if ('serviceWorker' in navigator) {
+  // A new version waits until this one has loaded every file, so the two never mix. It shows the next time the game opens
+  const use = w => w?.postMessage('use-new-version');
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    use(reg.waiting);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') use(w); }); });
+  }).catch(() => {});
+}

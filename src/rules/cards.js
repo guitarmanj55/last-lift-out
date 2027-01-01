@@ -146,6 +146,7 @@ function holdCard(day, id) {
 
 /** The old body's gift: a normal card you held yesterday, or full health if there is none. */
 export function returnCard(day) {
+  day.oldBody = -1; // its place in the horde goes to someone else, and it gives only once
   const mine = Object.keys(day.yesterday?.cards ?? {}).filter(id => { const c = cardById(id); return c?.type === 'normal' && held(day, c) < c.max; });
   const id = mine.length ? day.rng.pick(mine) : null;
   if (id) holdCard(day, id); else day.hero.hp = day.hero.maxHp;

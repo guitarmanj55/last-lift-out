@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cardById } from '../src/data/cards.js';
+import { DOWNTOWN } from '../src/data/downtown.js';
+import { goUp } from '../src/rules/quest.js';
 import { STREET } from './fixtures/street.js';
 import { pickCard, redraw, refreshStats } from '../src/rules/cards.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
@@ -150,4 +152,29 @@ test('a damaged day in progress is refused instead of crashing', () => {
   for (const bad of [null, {}, { ...good, hero: null }, { ...good, t: 'x' }, { ...good, gun: { id: 'cannon', ammo: 1, reloading: 0 } }, { ...good, phase: 'choice', offer: ['madeUp'] }, { ...good, hero: { ...good.hero, hp: 0 } }]) assert.equal(restoreDay(bad, extra), null);
   assert.ok(restoreDay(good, extra));
   assert.ok(cardById('hotLoads'));
+});
+
+test('closing the game while the escape card is celebrated keeps the escape', () => {
+  const d = newDay({ city: DOWNTOWN }); goUp(d); d.quest.roofClock = STEP / 2; stepDay(d, still, STEP);
+  assert.equal(d.phase, 'choice');
+  pickCard(d, d.offer[0]);
+  assert.equal(d.phase, 'escaped');
+  const back = restoreDay(JSON.parse(JSON.stringify(snapshotDay(d))), { city: DOWNTOWN, gold: d.gold, yesterday: null });
+  assert.equal(back?.phase, 'escaped');
+  assert.deepEqual(dayResult(back), dayResult(d));
+  assert.deepEqual(back.gained, d.gained);
+});
+
+test('your old body gives one gift a day, even after reopening', () => {
+  const d = newDay({ yesterday: YESTERDAY }), i = bodies(d)[0] ?? putZombie(d, 'old', d.hero.x + 9, d.hero.z);
+  d.oldBody = i; hurtZombie(d, i, slay);
+  for (let n = 0; n < 200; n++) putZombie(d, 'walker', d.hero.x + 9, d.hero.z);
+  assert.equal(snapshotDay(d).oldBody, null);
+});
+
+test('a saved day with a broken part is given up, not a crash', () => {
+  const d = newDay({ city: DOWNTOWN });
+  const back = quest => restoreDay({ ...snapshotDay(d), quest }, { city: DOWNTOWN, gold: {}, yesterday: null }) !== null;
+  for (const quest of [{}, { drops: 3 }, 'x', { ...d.quest, hides: [] }]) assert.equal(back(quest), false);
+  assert.equal(back(d.quest), true);
 });

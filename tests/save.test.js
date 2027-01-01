@@ -48,7 +48,7 @@ test('a missing save with a good previous copy is recovered too', () => {
 
 test('both copies damaged: starts fresh and keeps the damaged text under a :damaged key', () => {
   const s = store({ [MAIN]: 'broken!', [OLD]: 'also broken' }), save = openSave(s);
-  assert.deepEqual([save.status, save.data.gold], ['fresh', {}]);
+  assert.deepEqual([save.status, save.data.gold], ['damaged', {}]);
   assert.equal(s.m.get(`${MAIN}:damaged`), 'broken!');
 });
 
@@ -155,4 +155,18 @@ test('a save from a newer version is never erased', () => {
   const s = store({ [MAIN]: '{"version":99}' });
   assert.equal(openSave(s).eraseAll(), false);
   assert.equal(s.m.get(MAIN), '{"version":99}');
+});
+
+test('a backup that will not fit changes nothing and says so', () => {
+  const code = openSave(filled()).exportCode(), s = store(), save = openSave(s);
+  save.addGold('goodBoots'); save.saveDay({ t: 3 }); s.full = true;
+  assert.equal(save.importCode(code), false);
+  assert.deepEqual([save.data.gold, save.loadDay()?.t, save.status], [{ goodBoots: 1 }, 3, 'blocked']);
+});
+
+test('a save nothing can read says so until the next save', () => {
+  const s = store({ [MAIN]: '{"version":1,"go' }), save = openSave(s);
+  assert.equal(save.status, 'damaged');
+  save.addGold('thickSkin');
+  assert.equal(save.status, 'ok');
 });

@@ -52,7 +52,7 @@ export class Settings {
   }
 
   restore() {
-    if (!this.save.importCode($('askCode').value)) { $('askError').textContent = $('askCode').value.trim() ? "That code isn't complete. Copy all of it and try again." : 'Paste the code first.'; return; }
+    if (!this.save.importCode($('askCode').value)) { $('askError').textContent = !$('askCode').value.trim() ? 'Paste the code first.' : this.save.status === 'blocked' ? "Saving isn't working on this phone, so nothing was replaced." : "That code isn't complete. Copy all of it and try again."; return; }
     this.close(); this.show(); this.on.replaced();
   }
 
