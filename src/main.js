@@ -116,6 +116,7 @@ function loop(now) {
   }
   const events = takeEvents(day);
   react(events); sound.play(events);
+  if (game.mode === 'play') sound.scene(day, simDt);
   game.view.draw(day, events, dt, simDt);
   const hurt = $('hurt'), o = Number(hurt.style.opacity);
   if (o > 0) hurt.style.opacity = Math.max(0, o - dt * 3);

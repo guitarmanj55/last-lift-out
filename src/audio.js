@@ -1,7 +1,16 @@
-// Sound, made in the app from noise and tones. Starts from a tap, as iOS requires.
+// Sound, made in the app (see synth.js). Starts from a tap, as iOS requires. Reads the day and its events; never changes them.
+import { ALIVE } from './rules/horde.js';
+import { makeRng } from './rules/rng.js';
+import { rain, SOUNDS } from './synth.js';
+
 const rand = (a, b) => a + Math.random() * (b - a);
+const VOICES = 16, HEARD = 24, STRIDE = 2.1;
+// How many versions of each to make, so repeats don't sound like repeats
+const TAKES = { groan: 7, step: 4, splat: 3, thump: 2, casing: 2 };
 
 export class Sound {
+  constructor() { this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, alarm: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
+
   start() {
     if (this.ac) { this.ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -10,11 +19,61 @@ export class Sound {
     this.out = ac.createDynamicsCompressor(); this.out.connect(ac.destination);
     const buf = this.noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const rain = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    rain.buffer = buf; rain.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.4; g.gain.value = 0.035;
-    rain.connect(f).connect(g).connect(this.out); rain.start();
     ac.resume();
+    // One sound per pause, so the first tap never stalls the picture
+    const jobs = [() => this.startRain(), ...Object.keys(SOUNDS).flatMap(name => Array.from({ length: TAKES[name] ?? 1 }, () => () => this.make(name)))];
+    const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 12); };
+    setTimeout(next, 30);
   }
+
+  buffer(sides) {
+    const b = this.ac.createBuffer(sides.length, sides[0].length, this.ac.sampleRate);
+    sides.forEach((s, i) => { b.getChannelData(i).set(s); });
+    return b;
+  }
+  make(name) { (this.made[name] ||= []).push(this.buffer([SOUNDS[name](this.ac.sampleRate, makeRng(Math.random() * 2 ** 32))])); }
+  startRain() {
+    const { ac } = this, s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime;
+    s.buffer = this.buffer(rain(ac.sampleRate, makeRng(Math.random() * 2 ** 32))); s.loop = true;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 2);
+    s.connect(g).connect(this.out); s.start();
+  }
+
+  /** Plays a made sound. `at` places it in the street: further is quieter, and it comes from that side. */
+  say(name, vol, { at = null, rate = 1 } = {}) {
+    const { ac } = this, takes = this.made[name];
+    if (!takes || ac.state !== 'running' || this.voices >= VOICES) return;
+    let pan = 0;
+    if (at) { const dx = at.x - this.ear.x, d = Math.hypot(dx, at.z - this.ear.z); if (d > HEARD) return; vol *= (1 - d / HEARD) ** 1.5; pan = Math.max(-0.85, Math.min(0.85, dx / 12)); }
+    const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = takes[Math.floor(Math.random() * takes.length)]; s.playbackRate.value = rate; g.gain.value = vol;
+    s.connect(g);
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out);
+    this.voices++; s.onended = () => { this.voices--; };
+    s.start();
+  }
+
+  /** What the street itself sounds like: groans near you, your steps, your heart, thunder far off. */
+  scene(day, dt) {
+    if (this.ac?.state !== 'running') return;
+    const { hero, horde: h } = day, { wait } = this;
+    for (const k of Object.keys(wait)) wait[k] -= dt;
+    const moved = Math.hypot(hero.x - this.ear.x, hero.z - this.ear.z);
+    this.ear.x = hero.x; this.ear.z = hero.z;
+    // A new day starts somewhere else: that isn't a step
+    if (moved < 2) this.walked += moved;
+    if (this.walked > STRIDE * (hero.sprinting ? 1.2 : 0.8)) { this.walked = 0; this.say('step', hero.sprinting ? 0.3 : 0.17, { rate: rand(0.9, 1.1) }); }
+    if (wait.groan <= 0) {
+      const near = [];
+      for (let i = 0; i < h.cap; i++) if (h.state[i] === ALIVE && Math.hypot(h.x[i] - hero.x, h.z[i] - hero.z) < 17) near.push(i);
+      if (near.length) { const i = near[Math.floor(Math.random() * near.length)]; this.say('groan', 0.5, { at: { x: h.x[i], z: h.z[i] }, rate: h.size[i] > 1.3 ? 0.62 : h.kind[i] === 1 ? rand(1.25, 1.5) : rand(0.85, 1.15) }); }
+      // More zombies groan more often
+      wait.groan = rand(0.7, 1.5) / Math.max(0.5, Math.min(3, near.length / 9));
+    }
+    if (wait.thunder <= 0) { this.say('thunder', rand(0.2, 0.45), { rate: rand(0.75, 1.05) }); wait.thunder = rand(24, 60); }
+    if (hero.hp < hero.maxHp * 0.3 && wait.heart <= 0) { this.say('heart', 0.75); wait.heart = 0.62 + hero.hp / hero.maxHp * 1.6; }
+  }
+
   burst(freq, len, vol, thump = 0, type = 'lowpass') {
     const ac = this.ac;
     if (!ac) return;
@@ -42,24 +101,28 @@ export class Sound {
       }
     });
   }
-  /** Plays what just happened. */
+  /** Plays what just happened. A crowd hit at once makes a few sounds, not dozens. */
   play(events) {
+    if (!this.ac) return;
+    let kills = 0, hits = 0;
     for (const e of events) {
-      if (e.type === 'shot') this[e.rays.length > 1 ? 'shotgun' : 'pistol']();
-      else if (e.type === 'boom') this.boom();
-      else if (e.type === 'kill' || e.type === 'hit') this.hit();
-      else if (e.type === 'bite') this.bite();
+      if (e.type === 'shot') { const wide = e.rays.length > 1; this[wide ? 'shotgun' : 'pistol'](); this.say('casing', wide ? 0.12 : 0.07, { rate: wide ? 0.55 : rand(0.9, 1.1) }); }
+      else if (e.type === 'boom') { this.boom(); this.say('debris', 0.5, { at: e }); }
+      else if (e.type === 'kill') { if (kills++ < 3) this.say('splat', 0.5, { at: e, rate: e.kind === 'giant' ? 0.6 : rand(0.85, 1.2) }); }
+      else if (e.type === 'hit') { if (hits++ < 2) this.say('thump', 0.3, { at: e, rate: rand(0.9, 1.2) }); }
+      else if (e.type === 'bite') { this.bite(); this.say('groan', 0.4, { rate: rand(1.3, 1.6) }); }
+      else if (e.type === 'dead') this.notes([196, 165, 131], 0.28, 0.2);
       else if (e.type === 'level') this.notes([330, 440], 0.07, 0.12);
       else if (e.type === 'oldBody') this.notes([294, 392, 494], 0.1, 0.16);
       else if (e.type === 'card') this.notes([392], 0, 0.12);
       else if (e.type === 'gold') this.notes([392, 494, 587, 784, 988], 0.09, 0.2);
-      else if (e.type === 'reload' || e.type === 'swap') this.burst(3000, 0.05, 0.12, 0, 'bandpass');
+      else if (e.type === 'reload') this.say('reload', 0.3);
+      else if (e.type === 'swap') this.say('swap', 0.4);
     }
   }
   pause(on) { if (this.ac) { if (on) this.ac.suspend(); else this.ac.resume(); } }
   pistol() { this.burst(rand(4200, 5200), 0.14, 0.32, 170); }
   shotgun() { this.burst(rand(2600, 3200), 0.42, 0.7, 120); }
   boom() { this.burst(1100, 1.1, 1, 85); }
-  hit() { const n = performance.now(); if (n - (this.last || 0) < 45) return; this.last = n; this.burst(700, 0.07, 0.16); }
   bite() { this.burst(420, 0.2, 0.4, 90); }
 }

@@ -36,6 +36,7 @@ var SHELL = [
   "src/rules/score.js",
   "src/save.js",
   "src/timing.js",
+  "src/synth.js",
   "src/ui/choice.js",
   "src/ui/collection.js",
   "src/ui/hud.js",
