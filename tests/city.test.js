@@ -86,7 +86,7 @@ test('the horde follows you across the city', () => {
   for (let n = 0; n < 900; n++) { hero.hp = 1e9; stepDay(day, idle, STEP); }
   let near = 0;
   for (let i = 0; i < h.cap; i++) if (h.state[i] === ALIVE && Math.hypot(h.x[i] - hero.x, h.z[i] - hero.z) < 50) near++;
-  assert.ok(near >= day.alive * 0.9 && day.alive >= 40, `${near} of ${day.alive}`);
+  assert.ok(near >= day.alive * 0.9 && day.alive >= 30, `${near} of ${day.alive}`);
 });
 
 test('bullets pass over low walls and fences, and stop at buildings', async () => {

@@ -173,10 +173,7 @@ document.addEventListener('touchmove', e => e.preventDefault(), { passive: false
 async function openSpeed() {
   const { Debug } = await import('./debug.js');
   game.debug ||= new Debug(game); game.debug.show(true);
-  for (const b of document.querySelectorAll('.speed')) b.hidden = true;
 }
-// Test builds only: remove the Speed test buttons before release
-for (const b of document.querySelectorAll('.speed')) b.onclick = openSpeed;
 if (new URLSearchParams(location.search).has('debug')) { await openSpeed(); window.debug = game; }
 game.home();
 requestAnimationFrame(loop);

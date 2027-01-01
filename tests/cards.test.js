@@ -140,10 +140,10 @@ test('two levels at once give two choices, one after the other', () => {
   assert.equal(d.phase, 'play');
 });
 
-test('18 level-ups take about 2,800 XP, a full day of play', () => {
+test('18 level-ups take about 2,300 XP, a full day of play', () => {
   let total = 0;
   for (let l = 1; l <= 18; l++) total += xpNeeded(l);
-  assert.ok(total > 2500 && total < 3100, `${total}`);
+  assert.ok(total > 2000 && total < 2600, `${total}`);
 });
 
 test('with no cards left to offer, play carries on instead of showing an empty choice', () => {

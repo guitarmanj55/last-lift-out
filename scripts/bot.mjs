@@ -105,7 +105,8 @@ export function playLife({ seed, habit, wait, most = 30 }) {
   return { days, escapedOn: days.at(-1).escaped ? days.length : null };
 }
 
-const middle = list => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+const upward = (a, b) => (a === b ? 0 : a < b ? -1 : 1); // a - b breaks on two lives that never escaped
+const middle = list => { const s = [...list].sort(upward); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
 const mean = list => list.reduce((a, b) => a + b, 0) / (list.length || 1);
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const share = list => (list.length ? `${Math.round(100 * mean(list.map(d => d.escaped ? 1 : 0)))}%` : '-');
@@ -116,7 +117,7 @@ function report(days, lives, { habit, secs, cards }) {
   if (long.length) console.log(`  days of 7 minutes or more: ${long.length}, level ${mean(long.map(d => d.level)).toFixed(1)}`);
   if (lives.length) {
     const on = lives.map(l => l.escapedOn ?? Infinity), last = lives.map(l => l.days.at(-1));
-    console.log(`  first escape: day ${middle(on)} in the middle of ${lives.length} lives (${on.map(d => d === Infinity ? 'never' : d).sort((a, b) => a - b).join(' ')}), with ${mean(last.map(d => d.goldBefore)).toFixed(0)} of ${GOLD.reduce((a, c) => a + c.max, 0)} gold levels`);
+    console.log(`  first escape: day ${middle(on)} in the middle of ${lives.length} lives (${[...on].sort(upward).map(d => d === Infinity ? 'never' : d).join(' ')}), with ${mean(last.map(d => d.goldBefore)).toFixed(0)} of ${GOLD.reduce((a, c) => a + c.max, 0)} gold levels`);
   }
   // How a life unfolds: a deck that grows, and days that last longer
   if (lives.length) for (const n of [1, 2, 3, 5, 8, 12, 16, 20]) {

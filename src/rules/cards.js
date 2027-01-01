@@ -31,7 +31,7 @@ export function refreshStats(day) {
 }
 
 /** The first card comes quickly, then about 18 in a full day. */
-export const xpNeeded = level => 17 * level - 5;
+export const xpNeeded = level => 14 * level - 2;
 
 export function gainXp(day, xp) {
   day.xp += xp * day.stats.xp * (day.city.xp ?? 1);
@@ -90,9 +90,11 @@ export function makeOffer(day, isRedraw = false) {
   // Never in the slot promised to gold
   const freshSlot = !fresh ? -1 : gold ? (sure + 1 + rng.int(2)) % 3 : rng.int(3);
   if (fresh?.type === 'gold') gold = true;
+  // The pistol is weak on purpose, so the first choice of a day always brings a gun you know
+  const gunSlot = turn === 1 && day.gun.id === 'pistol' && pools(day, []).weapon.length ? (sure + 1 + rng.int(sure < 0 ? 3 : 2)) % 3 : -1;
   for (let slot = 0; slot < 3; slot++) {
     if (slot === freshSlot) { offer.push(fresh.id); continue; }
-    const p = pools(day, offer), want = slot === sure ? 'gold' : rollType(day, !gold);
+    const p = pools(day, offer), want = slot === sure ? 'gold' : slot === gunSlot ? 'weapon' : rollType(day, !gold);
     const from = [want, 'normal', 'burst', 'rare', 'weapon', 'cursed'].find(t => p[t].length);
     if (!from) break;
     if (from === 'gold') gold = true;

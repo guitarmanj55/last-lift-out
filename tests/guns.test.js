@@ -132,3 +132,19 @@ test('closing the app keeps your gun and new cards; a day from the time of crate
   assert.deepEqual(restoreDay(crates, given).gun, { id: 'smg', ammo: 30, reloading: 0 });
   assert.equal(restoreDay({ ...crates, guns: [] }, given), null);
 });
+
+test('once you know a gun, the first choice of a day always has one, redrawn or not', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const day = createDay({ seed, dayNo: 6, city: DOWNTOWN, deck: [...FIRST_DECK, 'shotgun', 'smg'] }), guns = offer => offer.filter(id => cardById(id).type === 'weapon').length;
+    day.goldDry = seed % 2 ? 3 : 0;
+    const offer = makeOffer(day);
+    assert.ok(guns(offer) >= 1, `seed ${seed}: ${offer}`);
+    assert.equal(new Set(offer).size, 3);
+    if (seed % 2) assert.ok(offer.some(id => cardById(id).type === 'gold'), 'the promised gold is still there');
+    assert.ok(guns(makeOffer(day, true)) >= 1, 'redrawing keeps the promise');
+  }
+});
+
+test('no gun is promised on day 1, or to someone who knows none', () => {
+  for (let seed = 1; seed <= 30; seed++) assert.ok(makeOffer(createDay({ seed, dayNo: 1, city: DOWNTOWN, deck: [...FIRST_DECK] })).every(id => cardById(id).type !== 'weapon'));
+});

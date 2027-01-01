@@ -207,7 +207,7 @@ This makes 15 gun cards. Release 1 therefore has **51 cards**: 12 gold, 18 norma
 | Runner | Fast and weak, breaks your aim |
 | Giant | Very tough, hits hard, carries a part |
 
-The horde grows from about 40 on the streets to 150 by minute 10, and up to 200 on the roof. Zombies never appear in view, except from alleys and doors.
+The horde grows from about 30 on the streets to 150 by minute 10. On the roof it grows from 40 to 120 (balance pass, 1 January 2027; it was 40 and 200). Zombies never appear in view, except from alleys and doors.
 
 **The screen while playing**
 ```

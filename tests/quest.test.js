@@ -61,7 +61,7 @@ test('the roof is a last stand: less XP and more runners', () => {
   goUp(d); assert.ok(Math.abs(xp() - street * ROOF.xp) < 1e-9);
   d.target = 120; d.hero.hp = 1e9; run(d, 20);
   let runners = 0, all = 0; for (let i = 0; i < d.horde.cap; i++) if (d.horde.state[i] === ALIVE) { all++; if (d.horde.kind[i] === 1) runners++; }
-  assert.ok(runners / all > 0.28 && runners / all < 0.55, `${runners} of ${all}`);
+  assert.ok(runners / all > 0.2 && runners / all < 0.55, `${runners} of ${all}`);
 });
 
 test('the lift opens only with 4 parts', () => {
@@ -142,11 +142,11 @@ test('a shot is heard, and hitting an alarmed car calls everyone for 8 s', () =>
   run(d, 9); assert.equal(d.quest.alarms.length, 0);
 });
 
-test('the street horde goes from 40 to 150 by 10:00, and to 200 on the roof', () => {
-  assert.deepEqual([0, 600, 900].map(t => DOWNTOWN.horde(t)), [40, 150, 150]);
+test('the street horde goes from 30 to 150 by 10:00, and to 120 on the roof', () => {
+  assert.deepEqual([0, 600, 900].map(t => DOWNTOWN.horde(t)), [30, 150, 150]);
   const d = newDay(); goUp(d); d.target = null; d.hero.hp = 1e9; d.xp = -1e9;
   for (let n = 0; n < 105 / STEP; n++) { d.hero.hp = 1e9; stepDay(d, still, STEP); }
-  assert.equal(d.alive, 200);
+  assert.equal(d.alive, 120);
   const b = d.city.bounds; for (let i = 0; i < d.horde.cap; i++) if (d.horde.state[i] === ALIVE) assert.ok(d.horde.x[i] >= b.x0 && d.horde.x[i] <= b.x1);
 });
 

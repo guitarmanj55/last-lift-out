@@ -31,6 +31,7 @@ Even a bad day should leave you with something new to try tomorrow. Day 1 should
 9. Never more than one gold card in a choice, new or not. Escaping offers any 3 gold cards, found or not.
 10. Every gun still reloads **(call)**: reload cards and the gun's rhythm depend on it.
 11. The pistol needs 3 hits for a walker instead of 2, and fires more slowly.
+12. Once you know a gun, the first choice of every day includes one, redrawn or not. Without it, a day could be spent entirely with the weak pistol **(call, from the balance pass)**.
 
 ## Gone
 Crates, bullet counts, the swap button, the morning gun picker, and 150 kills to unlock a gun. A gun already unlocked that way counts as found.

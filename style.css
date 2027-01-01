@@ -43,7 +43,6 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .over h1 { font-size: 40px; line-height: 1.05; letter-spacing: -.02em; }
 .over p { max-width: 38ch; color: #d5d8dd; }
 .row { display: flex; gap: 10px; align-items: center; }
-.speed { min-height: 48px; }
 #debug { position: fixed; right: var(--r); bottom: var(--b); padding: 8px 12px; border-radius: 10px; background: rgba(5, 7, 12, .92); font-size: 13px; font-variant-numeric: tabular-nums; max-width: 46%; }
 #menu:not([hidden]) ~ #debug { right: auto; left: max(28px, env(safe-area-inset-left)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 60px); max-width: 300px; }
 #debug table { border-collapse: collapse; } #debug td, #debug th { padding: 1px 14px 1px 0; text-align: left; font-weight: 500; }

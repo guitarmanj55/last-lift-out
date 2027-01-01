@@ -18,11 +18,10 @@ const shot = (page, n) => page.screenshot({ path: fileURLToPath(new URL(`../../e
 async function play(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.setViewportSize({ width: 874, height: 340 });
-  await page.goto(BASE);
-  await page.tap('#menu .speed');
+  await page.goto(`${BASE}?debug=1`);
   await page.waitForSelector('#dbgTest');
   const box = await page.locator('#dbgTest').boundingBox();
-  check('Speed test opens from the plain address and fits beside Safari bars', box.y >= 0 && box.y + box.height <= 340, JSON.stringify(box));
+  check('the speed test fits beside Safari bars', box.y >= 0 && box.y + box.height <= 340, JSON.stringify(box));
   await shot(page, 'speed-menu');
   await page.setViewportSize({ width: 874, height: 402 });
   await page.goto(`${BASE}?debug=1`);
