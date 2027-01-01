@@ -29,10 +29,14 @@
     <div class="bar" id="hpBar" role="img" aria-label="Health"><i></i></div>
     <div class="bar thin" id="staminaBar" role="img" aria-label="Stamina"><i></i></div>
     <div class="bar thin" id="xpBar" role="img" aria-label="Progress to next level"><i></i></div>
+    <div id="parts" role="img"></div>
     <div id="score"></div>
     <div id="bursts"></div>
   </div>
   <p id="note" role="status"></p>
+  <div id="marker" hidden><i></i><span></span></div>
+  <div id="searching" hidden><span>Searching</span><div class="bar thin"><i></i></div></div>
+  <button type="button" id="healBtn" hidden></button>
   <button type="button" id="pauseBtn">Pause</button>
   <button type="button" id="gunBtn" aria-label="Swap gun"><b id="gunName"></b><span id="gunAmmo"></span></button>
 </div>
@@ -63,6 +67,7 @@
   <ul id="shelf"></ul>
 </div>
 <div id="debug" hidden></div>
+<div id="fade"></div>
 <div id="turn"><p>Turn your phone sideways</p></div>
 <script type="module" src="src/main.js"></script>
 </body>

@@ -37,7 +37,7 @@ const game = {
     game.slow = 0; game.controls.release();
   },
   newDay() { game.setDay(createDay({ ...given(), seed: Date.now() >>> 0, dayNo: save.data.dayNo }), false); },
-  begin() { game.newDay(); game.live = true; game.setMode('play'); game.keepDay(); },
+  begin() { game.newDay(); game.live = true; game.setMode('play'); game.keepDay(); if (!game.day.choices.length) showNote('Find 4 lift parts'); },
   /** Keeps the day so far, in case the phone closes the game. */
   keepDay() { if (game.live && game.day.phase !== 'dead') save.saveDay(snapshotDay(game.day)); },
   /** The first screen, with any day still in progress ready to carry on. */
@@ -65,7 +65,7 @@ const choice = new Choice({
   firstGold: () => Object.keys(save.data.gold).length === 0,
   keepGold(id) { save.addGold(id); navigator.storage?.persist?.().catch(() => {}); },
   changed() { game.keepDay(); },
-  done(wasGold) { sound.start(); game.keepDay(); game.setMode('play'); if (wasGold) game.slow = 0.6; },
+  done(wasGold) { sound.start(); if (game.day.phase === 'escaped') { endDay(); return; } game.keepDay(); game.setMode('play'); if (wasGold) game.slow = 0.6; },
 });
 game.choice = choice;
 
@@ -76,7 +76,12 @@ function react(events) {
     if (e.type === 'kill') kills++;
     if (e.type === 'boom') game.slow = 0.07;
     if (e.type === 'oldBody') showNote(e.id ? `Your old body gave back ${cardById(e.id).name}` : 'Your old body healed you');
-    if (e.type === 'dead') endDay();
+    if (e.type === 'part') showNote(e.parts < 4 ? `Lift part ${e.parts} of 4` : e.parts === 4 ? 'All 4 parts. Take the tower lift when you feel strong enough' : 'A spare part');
+    if (e.type === 'found') showNote(e.kind === 'medkit' ? 'No part here, but a medkit' : 'No part here, but something to heal you');
+    if (e.type === 'giant') showNote('A giant is coming, and it has a lift part');
+    if (e.type === 'stand') showNote('Last Stand');
+    if (e.type === 'roof') { $('fade').classList.remove('on'); void $('fade').offsetWidth; $('fade').classList.add('on'); showNote('Hold out until the chopper arrives'); game.keepDay(); }
+    if (e.type === 'dead') endDay(events.some(o => o.type === 'bombed'));
   }
   if (kills > 2 && events.some(e => e.type === 'shot')) game.slow = Math.max(game.slow, 0.05);
 }
@@ -85,15 +90,17 @@ let nightAt = 0;
 /** The firing thumb rests where the buttons appear, so early taps don't count. */
 const nightReady = () => performance.now() - nightAt > 400;
 
-function endDay() {
+function endDay(bombed = false) {
   // A speed test never counts
   if (!game.live) { game.home(); return; }
   game.live = false;
   const { dayNo, gained } = game.day, result = dayResult(game.day), beaten = newRecords(save.data.city.downtown, result);
   save.endDay(result);
-  drawNight({ dayNo, result, gained, beaten, gold: save.data.gold, city: save.data.city.downtown });
+  drawNight({ bombed, dayNo, result, gained, beaten, gold: save.data.gold, city: save.data.city.downtown });
+  const show = () => { game.setMode('dead'); nightAt = performance.now(); };
+  if (result.escaped) { show(); return; }
   game.mode = 'falling'; game.controls.release();
-  setTimeout(() => { if (game.mode === 'falling') { game.setMode('dead'); nightAt = performance.now(); } }, 900);
+  setTimeout(() => { if (game.mode === 'falling') show(); }, 900);
 }
 
 let prev = 0;
@@ -111,8 +118,8 @@ function loop(now) {
     // The speed test never stops for cards
     while (game.debug?.test && day.phase === 'choice') skipCard(day);
     // Keep the tap if this frame was too short for a step
-    game.controls.swap = input.swap;
-    drawHud(day);
+    game.controls.swap = input.swap; game.controls.heal = input.heal;
+    drawHud(day, game.view);
   }
   const events = takeEvents(day);
   react(events); sound.play(events);
@@ -121,6 +128,7 @@ function loop(now) {
   const hurt = $('hurt'), o = Number(hurt.style.opacity);
   if (o > 0) hurt.style.opacity = Math.max(0, o - dt * 3);
   if (game.mode === 'play') game.debug?.frame(ms);
+  if (game.mode === 'play' && day.phase === 'escaped') endDay();
   if (game.mode === 'play' && day.phase === 'choice') { game.setMode('choice'); choice.open(day); }
 }
 
@@ -132,6 +140,7 @@ $('collectionBtn').onclick = () => { drawCollection(save.data.gold); game.setMod
 $('collectionBack').onclick = () => game.setMode('menu');
 $('pauseBtn').onclick = () => game.pause();
 $('gunBtn').onclick = () => { game.controls.swap = true; };
+$('healBtn').onclick = () => { game.controls.heal = true; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });
 window.addEventListener('blur', () => game.pause());
 window.addEventListener('pagehide', () => game.pause());

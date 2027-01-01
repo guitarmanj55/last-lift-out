@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Three parts that can run side by side: `node tests/e2e.mjs controls`, `cards` or `days`. No name runs all, one after the other
-const PART = process.argv[2], PORT = PART === 'cards' ? 9151 : process.argv[2] === 'days' ? 9152 : 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Four parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days` or `escape`. No name runs all, one after the other
+const PART = process.argv[2], PORT = { cards: 9151, days: 9152, escape: 9153 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -36,14 +36,16 @@ async function play(page, { check }) {
   await page.tap('#play');
   // No level-ups here: this part is about the controls
   await page.evaluate(() => { window.debug.day.hero.hp = 1e6; window.debug.day.xp = -1e9; });
-  await page.waitForTimeout(6000);
+  await page.waitForTimeout(5000);
+  // Some company in the line of fire: the real city starts quietly
+  await page.evaluate(() => { const { day } = window.debug, h = day.horde; let n = 0; for (let i = 0; i < h.cap && n < 5; i++) if (h.state[i] === 1) { h.x[i] = h.px[i] = day.hero.x + 9 + n * 1.5; h.z[i] = h.pz[i] = day.hero.z; h.hunt[i] = 1e9; n++; } });
   await touch('touchStart', [[150, 280, 1]]);
   await touch('touchStart', [[150, 280, 1], [720, 280, 2]]);
   await touch('touchMove', [[190, 285, 1], [765, 278, 2]]);
   await page.waitForTimeout(2500);
   await shot(page, 'play');
   let s = await state();
-  check('both thumbs: the hero moved and killed', s.x > 3 && s.kills > 0, JSON.stringify(s));
+  check('both thumbs: the hero moved and killed', s.x > -67 && s.kills > 0, JSON.stringify(s));
   await touch('touchMove', [[150, 180, 1], [765, 278, 2]]);
   await page.waitForTimeout(300);
   const shotsBefore = await page.evaluate(() => { const { day } = window.debug; window.shots = 0; const push = day.events.push; day.events.push = function (...e) { window.shots += e.filter((x) => x.type === 'shot').length; return push.apply(this, e); }; return window.shots; });
@@ -89,7 +91,7 @@ async function play(page, { check }) {
   await page.waitForSelector('#dead:not([hidden])', { timeout: 20000 });
   await shot(page, 'dead');
   const night = await page.evaluate(() => { const { day, save } = window.debug, c = save.data.city.downtown; const text = (id) => document.getElementById(id).textContent; return { score: text('nightScore'), best: c.best.toLocaleString('en-GB'), line: text('deadText'), kills: day.kills, records: text('nightRecords') }; });
-  check('the night screen shows this day, and its records', night.score === night.best && night.line.endsWith(`, ${night.kills} kills`) && night.records.startsWith('New records'), JSON.stringify(night));
+  check('the night screen shows this day, and its records', night.score === night.best && night.line.endsWith(`, ${night.kills} ${night.kills === 1 ? 'kill' : 'kills'}`) && night.records.startsWith('New records'), JSON.stringify(night));
   await page.waitForTimeout(450);
   await page.tap('#again');
   await page.waitForTimeout(200);
@@ -181,6 +183,61 @@ async function days(page, { check }) {
   check('a finished day cannot be carried on', (await page.textContent('#play')) === `Start day ${day + 1}`);
 }
 
+// Find a part, get hurt, ride the lift, hold the roof, pick gold and wake up on the next day
+async function getOut(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  const day = await page.evaluate(() => { const g = window.debug; g.begin(); g.day.target = 12; g.day.xp = -1e9; g.day.hero.hp = 1e6; return g.day.dayNo; });
+  await page.waitForTimeout(700);
+  await shot(page, 'marker');
+  const marker = await page.locator('#marker').boundingBox();
+  check('the marker points the way, inside the screen', marker && marker.x >= 0 && marker.x + marker.width <= 874 && marker.y >= 0 && marker.y + marker.height <= 402, JSON.stringify(marker));
+  const go = (pick) => page.evaluate((what) => { const { day, view } = window.debug, q = day.quest, h = what === 'tower' ? { x: 65, z: -16 } : q.hides.find((o) => (what === 'part' ? o.part : o.gift === 'medkit') && !o.done); const x = h.x + (what === 'tower' ? 0 : -1.3); Object.assign(day.hero, { x, px: x, z: h.z, pz: h.z, vx: 0, vz: 0 }); view.at.x = h.x; view.at.z = h.z; }, pick);
+  await go('part'); await page.waitForTimeout(1300);
+  await shot(page, 'searching');
+  check('standing close searches', await page.locator('#searching').isVisible());
+  await page.waitForFunction(() => window.debug.day.parts === 1, null, { timeout: 8000 });
+  check('a found part lights up', (await page.locator('#parts b.on').count()) === 1 && (await page.textContent('#note')) === 'Lift part 1 of 4');
+  await go('medkit'); await page.locator('#healBtn').waitFor({ timeout: 9000 });
+  await page.evaluate(() => { window.debug.day.hero.hp = 20; window.debug.day.target = 0; window.debug.day.horde.state.fill(0); window.debug.day.alive = 0; });
+  await page.tap('#healBtn'); await page.waitForTimeout(250);
+  check('a medkit heals fully and is used up', await page.evaluate(() => window.debug.day.hero.hp === window.debug.day.hero.maxHp && window.debug.day.quest.medkits === 0) && !(await page.locator('#healBtn').isVisible()));
+  await page.evaluate(() => { const { day } = window.debug; day.parts = 4; day.quest.drops.push({ kind: 'heart', x: 62, z: -14, t: 0 }, { kind: 'part', x: 68, z: -14, t: 0 }); day.quest.medkits = 2; });
+  await go('tower'); await page.waitForTimeout(500);
+  await shot(page, 'tower');
+  const cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  await touch('touchStart', [{ x: 150, y: 280, id: 1 }]); await touch('touchMove', [{ x: 150, y: 235, id: 1 }]);
+  await page.waitForFunction(() => window.debug.day.roof, null, { timeout: 8000 });
+  await touch('touchEnd', []);
+  check('walking into the lift with 4 parts goes up to the roof', true);
+  await page.evaluate(() => { window.debug.day.target = null; window.debug.day.hero.hp = 1e6; window.debug.day.quest.roofClock = 100; });
+  await page.waitForTimeout(5000);
+  await shot(page, 'roof');
+  // Closed on the roof, and carried on
+  await page.evaluate(() => { window.debug.day.hero.hp = 90; window.debug.pause(); });
+  await page.goto(`${BASE}?debug=1`);
+  await page.waitForFunction(() => window.debug?.day);
+  check('closing on the roof keeps you on the roof', await page.evaluate(() => window.debug.day.roof && window.debug.day.quest.roofClock < 100));
+  await page.tap('#play');
+  await page.evaluate(() => { window.debug.day.hero.hp = 1e6; window.debug.day.xp = -1e9; window.debug.day.quest.roofClock = 4; });
+  await page.waitForTimeout(2600);
+  await shot(page, 'chopper');
+  await page.locator('#choice').waitFor({ timeout: 15000 });
+  check('the chopper saves you and offers 3 gold cards', (await page.textContent('#levelNo')) === 'You escaped' && (await page.locator('[data-card].gold').count()) === 3);
+  await shot(page, 'escaped');
+  await page.waitForTimeout(450);
+  await page.tap('[data-card]');
+  await page.locator('#dead').waitFor({ timeout: 8000 });
+  check('the night says so and keeps the card', (await page.textContent('#deadTitle')) === `Escaped on day ${day}` && await page.evaluate(() => Object.keys(window.debug.save.data.gold).length === 1 && window.debug.save.data.city.downtown.escapedDay > 0));
+  const fits = await page.evaluate(() => [...document.querySelectorAll('#dead .plate')].every((e) => e.scrollHeight <= e.clientHeight + 1));
+  check('every night plate fits its words', fits);
+  await shot(page, 'night-escaped');
+  await page.waitForTimeout(450);
+  await page.tap('#again');
+  check('the next day starts back in the streets', await page.evaluate((n) => window.debug.day.dayNo === n + 1 && !window.debug.day.roof && window.debug.day.parts === 0, day));
+}
+
 const start = async (page) => { await page.click('#play'); await page.locator('#pauseBtn').waitFor(); };
 
 await runPhoneCheck({
@@ -198,5 +255,5 @@ await runPhoneCheck({
       await page.locator('#dead').waitFor({ timeout: 30000 });
     } },
   ],
-  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); },
+  flow: async (page, ctx) => { if (!PART || PART === 'controls') { await shell(page, ctx); await play(page, ctx); } if (!PART || PART === 'cards') await cards(page, ctx); if (!PART || PART === 'days') await days(page, ctx); if (!PART || PART === 'escape') await getOut(page, ctx); },
 });

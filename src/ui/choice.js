@@ -40,8 +40,10 @@ export class Choice {
   draw() {
     const { day } = this, left = redrawsLeft(day), gold = day.offer.some(id => cardById(id).type === 'gold');
     this.openedAt = performance.now(); this.tooSoon = false;
-    $('levelNo').textContent = `Level ${day.level - day.choices.length + 1}`;
-    $('choiceHint').textContent = gold && this.firstGold() ? 'Gold cards are yours forever' : '';
+    const why = day.choices[0], levels = day.choices.filter(c => c === 'level').length;
+    $('levelNo').textContent = why === 'escape' ? 'You escaped' : why === 'free' ? 'Head Start' : `Level ${day.level - levels + 1}`;
+    $('choiceHint').textContent = why === 'escape' ? 'Keep one of these forever' : why === 'free' ? 'A free card to begin with' : gold && this.firstGold() ? 'Gold cards are yours forever' : '';
+    $('redraw').hidden = why !== 'level';
     $('redraw').textContent = `Redraw (${left})`; $('redraw').disabled = left <= 0;
     $('plates').innerHTML = day.offer.map(id => plate(day, id)).join('');
     this.changed();

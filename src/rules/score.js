@@ -11,5 +11,5 @@ export function dayResult(day) {
   return { score: scoreOf(day), t: day.t, kills: day.kills, parts: day.parts, cards: { ...day.today }, fellAt: escaped ? null : day.roof ? TOWER : { x: hero.x, z: hero.z }, escaped };
 }
 
-/** Which of the city's records this day beat: best, longest, kills. Ask before the day is saved. */
-export const newRecords = (city, { score, t, kills }) => [['best', score], ['longest', t], ['kills', kills]].filter(([k, v]) => v > city[k]).map(([k]) => k);
+/** Which of the city's records this day beat: best, longest, kills, fastest. Ask before the day is saved. */
+export const newRecords = (city, { score, t, kills, escaped }) => [...[['best', score], ['longest', t], ['kills', kills]].filter(([k, v]) => v > city[k]).map(([k]) => k), ...(escaped && t < (city.fastest ?? Infinity) ? ['fastest'] : [])];

@@ -11,7 +11,7 @@ const NOTES = { blocked: "Saving isn't working on this phone, so gold cards won'
 export function drawMorning({ data, status }, carryOn) {
   const city = data.city.downtown, found = GOLD.filter(c => data.gold[c.id]), lines = recordLines(city);
   $('menuDay').textContent = `Day ${data.dayNo}`;
-  $('menuText').textContent = carryOn ? `${clock(carryOn.t)} so far, ${count(carryOn.score)} points` : 'Left thumb moves; push further to sprint. Right thumb aims and fires.';
+  $('menuText').textContent = carryOn ? `${clock(carryOn.t)} so far, ${count(carryOn.score)} points` : data.dayNo === 1 ? 'Find 4 lift parts, reach the tower and hold the roof. Left thumb moves, right thumb fires.' : 'Find 4 lift parts, reach the tower and hold the roof.';
   $('collectionBtn').classList.toggle('gold', found.length > 0);
   $('goldFound').textContent = found.length ? `${found.length} of ${GOLD.length} found` : 'Level up to find your first';
   $('menuRecords').innerHTML = `<h2>Records</h2>${lines ? `<ul>${lines}</ul>` : '<p>Finish a day to set them.</p>'}`;

@@ -59,7 +59,7 @@ export function dropFrom(day, i) {
   else if (!stats.noHearts && day.rng.next() < HEART_CHANCE * stats.pickups) q.drops.push({ kind: 'heart', ...at });
 }
 
-/** Where to go next: { kind, x, z }. Names an area, not the exact spot. */
+/** Where to go next: { kind, x, z }. Names an area, not the exact spot; `close` once the spot itself is in sight. */
 export function marker(day) {
   const { quest: q, hero } = day;
   if (!q || day.roof) return null;
@@ -68,7 +68,7 @@ export function marker(day) {
   const part = near(q.drops.filter(d => d.kind === 'part'));
   if (part) return { kind: 'part', x: part.x, z: part.z };
   const h = near(q.hides.filter(o => !o.done));
-  return h && { kind: 'search', x: (Math.floor(h.x / AREA) + 0.5) * AREA, z: (Math.floor(h.z / AREA) + 0.5) * AREA };
+  return h && { kind: 'search', x: (Math.floor(h.x / AREA) + 0.5) * AREA, z: (Math.floor(h.z / AREA) + 0.5) * AREA, close: Math.hypot(h.x - hero.x, h.z - hero.z) < 13 };
 }
 
 /** Swaps the streets for the roof. */
@@ -87,7 +87,7 @@ export function goUp(day) {
 }
 
 /** The chopper is here. Beats dying in the same step. */
-function escape(day) {
+function rescue(day) {
   day.escaped = true; day.events = day.events.filter(e => e.type !== 'dead'); day.events.push({ type: 'escaped' });
   day.hero.hp = Math.max(1, day.hero.hp);
   day.choices = ['escape']; nextChoice(day);
@@ -96,7 +96,7 @@ function escape(day) {
 export function stepQuest(day, dt) {
   const { quest: q, hero } = day;
   if (!q || day.escaped) return;
-  if (day.roof) { q.roofClock -= dt; if (q.roofClock <= 0) { q.roofClock = 0; escape(day); return; } }
+  if (day.roof) { q.roofClock -= dt; if (q.roofClock <= 0) { q.roofClock = 0; rescue(day); return; } }
   if (day.phase !== 'play') return;
   if (!day.roof) {
     q.clock -= dt;

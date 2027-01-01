@@ -225,6 +225,7 @@ export class CityView {
   setDay({ city }) {
     for (const m of this.daily.children) m.geometry.dispose();
     this.daily.clear();
+    if (!city.wrecks) return; // the roof has none
     for (const c of city.wrecks) this.addCar(c, this.daily);
     const b = new Builder();
     for (const r of city.barricades) {

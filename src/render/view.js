@@ -1,7 +1,9 @@
 // The picture. Reads the day and its events; never changes them.
 import * as THREE from '../../vendor/three.module.min.js';
 import { seenHero } from '../rules/day.js';
+import { DOWNTOWN } from '../data/downtown.js';
 import { CityView } from './city.js';
+import { EscapeView } from './escape.js';
 import { Fx } from './fx.js';
 import { HeroView } from './hero.js';
 import { HordeView } from './horde.js';
@@ -33,7 +35,8 @@ export class View {
   }
 
   setDay(day) {
-    this.city ||= new CityView(this.scene, day.city);
+    this.city ||= new CityView(this.scene, DOWNTOWN);
+    this.escape ||= new EscapeView(this.scene, DOWNTOWN);
     this.city.setDay(day);
     this.horde ||= new HordeView(this.scene, day.horde.cap);
     for (const b of this.barrels) this.scene.remove(b);
@@ -54,9 +57,12 @@ export class View {
   /** dt is real time for the camera and rain; simDt slows with the game. */
   draw(day, events, dt, simDt = dt) {
     this.time += dt;
-    for (const e of events) { this.shake = Math.min(1, this.shake + this.fx.show(e)); if (e.type === 'shot') this.hero.recoil = 1; if (e.type === 'gold') this.fx.gold(day.hero.x, day.hero.z); }
+    for (const e of events) { this.shake = Math.min(1, this.shake + this.fx.show(e)); if (e.type === 'shot') this.hero.recoil = 1; if (e.type === 'gold') this.fx.gold(day.hero.x, day.hero.z);
+      if (e.type === 'roof') Object.assign(this.at, this.goal(day, seenHero(day)));
+      if (e.type === 'bombed') { for (const [x, z] of [[0, 0], [-5, -4], [6, -3], [-3, 3], [4, 4]]) this.fx.boom(day.hero.x + x, day.hero.z + z); this.shake = 1; }
+    }
     const hero = seenHero(day);
-    this.hero.update(day, hero, simDt); this.horde.update(day); this.fx.update(simDt); this.city.update(dt, hero.x, hero.z);
+    this.hero.update(day, hero, simDt); this.horde.update(day); this.fx.update(simDt); this.city.update(dt, hero.x, hero.z); this.escape.update(day, dt);
     day.barrels.forEach((b, i) => { this.barrels[i].visible = !b.gone; });
     const g = this.goal(day, hero), k = 1 - Math.exp(-5 * dt);
     this.at.x += (g.x - this.at.x) * k; this.at.z += (g.z - this.at.z) * k;
@@ -65,6 +71,12 @@ export class View {
     this.camera.position.set(x, 13.2, this.at.z + 11.6 + Math.sin(this.time * 73) * s);
     this.camera.lookAt(x, 0.6, this.at.z - 2.1);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Where a place in the city is on the screen, in CSS pixels; null if it's behind the camera. */
+  screenOf(x, y, z) {
+    const p = this.point.set(x, y, z).project(this.camera);
+    return p.z > 1 ? null : { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight };
   }
 
   /** Angle from the hero to a point on the screen, for the mouse. */

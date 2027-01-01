@@ -22,11 +22,11 @@ export class Controls {
   constructor(pad, knobL, knobR) {
     this.pad = pad;
     this.sticks = [{ el: knobL, max: FOLLOW[0], id: null, x: 0, y: 0 }, { el: knobR, max: FOLLOW[1], id: null, x: 0, y: 0 }];
-    this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.swap = false; this.active = false;
+    this.keys = new Set(); this.mouse = { x: 0, y: 0, down: false, used: false }; this.swap = this.heal = false; this.active = false;
     pad.addEventListener('pointerdown', e => this.down(e));
     pad.addEventListener('pointermove', e => this.move(e));
     for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, e => this.up(e));
-    window.addEventListener('keydown', e => { this.keys.add(e.code); if (e.code === 'KeyQ') this.swap = true; });
+    window.addEventListener('keydown', e => { this.keys.add(e.code); if (e.code === 'KeyQ') this.swap = true; if (e.code === 'KeyE') this.heal = true; });
     window.addEventListener('keyup', e => this.keys.delete(e.code));
   }
 
@@ -61,7 +61,7 @@ export class Controls {
     for (const s of this.sticks) if (s.id === e.pointerId) this.drop(s);
   }
   drop(s) { Object.assign(s, { id: null, x: 0, y: 0 }); s.el.style.opacity = 0; }
-  release() { for (const s of this.sticks) this.drop(s); this.keys.clear(); this.mouse.down = this.swap = false; }
+  release() { for (const s of this.sticks) this.drop(s); this.keys.clear(); this.mouse.down = this.swap = this.heal = false; }
 
   /** `aimAt(x, y)` turns a mouse position into an angle from the hero. */
   read(aimAt) {
@@ -69,7 +69,7 @@ export class Controls {
     const kx = key('KeyD', 'KeyA'), ky = key('KeyS', 'KeyW'), far = k.has('ShiftLeft') ? 1.3 : 1, n = Math.hypot(kx, ky) || 1;
     const input = stickToInput(l.id === null ? { x: kx / n * far, y: ky / n * far } : l, r);
     if (this.mouse.used && r.id === null) { input.aim = aimAt(this.mouse.x, this.mouse.y); input.fire = this.mouse.down; input.assist = false; }
-    input.swap = this.swap;
+    input.swap = this.swap; input.heal = this.heal;
     l.el.classList.toggle('sprint', input.sprint);
     return input;
   }

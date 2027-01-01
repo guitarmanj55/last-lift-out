@@ -144,6 +144,7 @@ test('the street horde goes from 40 to 150 by 10:00, and to 200 on the roof', ()
 test('the marker points to the area of the nearest unsearched place, then to the lift', () => {
   const d = newDay(), m = marker(d), near = d.quest.hides.reduce((a, h) => (Math.hypot(h.x - d.hero.x, h.z - d.hero.z) < Math.hypot(a.x - d.hero.x, a.z - d.hero.z) ? h : a));
   assert.ok(m.kind === 'search' && Math.abs(m.x - near.x) <= 15 && Math.abs(m.z - near.z) <= 15 && (m.x !== near.x || m.z !== near.z), 'not the exact spot');
+  assert.equal(m.close, false); moveTo(d, { x: near.x - 5, z: near.z }); assert.equal(marker(d).close, true);
   d.parts = 4; assert.deepEqual(marker(d), { kind: 'lift', ...DOWNTOWN.tower });
   goUp(d); assert.equal(marker(d), null);
 });

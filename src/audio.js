@@ -9,7 +9,7 @@ const VOICES = 16, HEARD = 24, STRIDE = 2.1;
 const TAKES = { groan: 7, step: 4, splat: 3, thump: 2, casing: 2 };
 
 export class Sound {
-  constructor() { this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, alarm: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
+  constructor() { this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, pulse: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
 
   start() {
     if (this.ac) { this.ac.resume(); return; }
@@ -72,6 +72,12 @@ export class Sound {
     }
     if (wait.thunder <= 0) { this.say('thunder', rand(0.2, 0.45), { rate: rand(0.75, 1.05) }); wait.thunder = rand(24, 60); }
     if (hero.hp < hero.maxHp * 0.3 && wait.heart <= 0) { this.say('heart', 0.75); wait.heart = 0.62 + hero.hp / hero.maxHp * 1.6; }
+    const q = day.quest;
+    if (!q) return;
+    // The last minute quickens; the chopper is heard before it is seen
+    const left = day.roof ? q.roofClock : q.clock;
+    if (left < 60 && wait.pulse <= 0) { this.notes([110], 0, 0.1 + 0.12 * (1 - left / 60)); wait.pulse = 0.3 + left / 60 * 0.9; }
+    if (day.roof && q.roofClock < 20 && wait.blade <= 0) { this.say('blade', 0.75 * (1 - q.roofClock / 20) ** 1.3 + 0.05); wait.blade = 0.095; }
   }
 
   burst(freq, len, vol, thump = 0, type = 'lowpass') {
@@ -118,6 +124,15 @@ export class Sound {
       else if (e.type === 'gold') this.notes([392, 494, 587, 784, 988], 0.09, 0.2);
       else if (e.type === 'reload') this.say('reload', 0.3);
       else if (e.type === 'swap') this.say('swap', 0.4);
+      else if (e.type === 'search') this.say('rummage', 0.5, { rate: rand(0.85, 1.15) });
+      else if (e.type === 'part') { this.say('reload', 0.5, { rate: 0.75 }); this.notes([262, 330, 392], 0.09, 0.16); }
+      else if (e.type === 'medkit' || e.type === 'heal') { this.say('swap', 0.3, { rate: 0.8 }); this.notes([440, 554], 0.07, 0.1); }
+      else if (e.type === 'stand') this.notes([147, 294, 440], 0.08, 0.2);
+      else if (e.type === 'giant') { this.say('groan', 0.9, { rate: 0.45 }); this.say('thunder', 0.4); }
+      else if (e.type === 'alarm') this.say('alarm', 0.32, { at: e });
+      else if (e.type === 'roof') this.say('lift', 0.6);
+      else if (e.type === 'bombed') { this.boom(); this.say('thunder', 1, { rate: 0.6 }); }
+      else if (e.type === 'escaped') this.notes([262, 330, 392, 523, 659, 784], 0.12, 0.2);
     }
   }
   pause(on) { if (this.ac) { if (on) this.ac.suspend(); else this.ac.resume(); } }

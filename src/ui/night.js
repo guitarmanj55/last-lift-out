@@ -4,18 +4,19 @@ import { clock } from './hud.js';
 
 const $ = id => document.getElementById(id);
 export const count = n => n.toLocaleString('en-GB');
-const SHOW = { best: ['Best score', c => count(c.best)], longest: ['Longest day', c => clock(c.longest)], kills: ['Most kills', c => count(c.kills)] };
+const SHOW = { best: ['Best score', c => count(c.best)], longest: ['Longest day', c => clock(c.longest)], kills: ['Most kills', c => count(c.kills)], fastest: ['Fastest escape', c => clock(c.fastest)] };
 /** Lines such as "Longest day: 6:42". */
 export const recordLines = (city, keys = Object.keys(SHOW)) => keys.filter(k => city[k] > 0).map(k => `<li>${SHOW[k][0]}: <b>${SHOW[k][1](city)}</b></li>`).join('');
 
 /** city: the records after this day. beaten: which of them it set. */
-export function drawNight({ dayNo, result, gained, gold, city, beaten }) {
-  $('deadTitle').textContent = `Day ${dayNo} is over`;
+export function drawNight({ dayNo, result, gained, gold, city, beaten, bombed = false }) {
+  $('deadTitle').textContent = result.escaped ? `Escaped on day ${dayNo}` : bombed ? 'The city was bombed' : `Day ${dayNo} is over`;
   $('nightScore').textContent = count(result.score);
-  $('deadText').textContent = `${clock(result.t)} survived, ${count(result.kills)} ${result.kills === 1 ? 'kill' : 'kills'}`;
+  $('deadText').textContent = `${clock(result.t)} survived, ${result.escaped ? '' : `${Math.min(4, result.parts)} of 4 parts, `}${count(result.kills)} ${result.kills === 1 ? 'kill' : 'kills'}`;
   const ids = [...new Set(gained)];
   $('nightGold').classList.toggle('gold', ids.length > 0);
   $('nightGold').innerHTML = ids.length ? `<h2>Yours forever</h2><ul>${ids.map(id => `<li>${cardById(id).name}, <b>level ${gold[id]}</b></li>`).join('')}</ul>` : `<h2>No gold cards today</h2><p>${Object.keys(gold).length ? 'The ones you have are safe.' : 'Pick one when you level up to keep it forever.'}</p>`;
   $('nightRecords').innerHTML = beaten.length ? `<h2>New ${beaten.length === 1 ? 'record' : 'records'}</h2><ul>${recordLines(city, beaten)}</ul>` : `<h2>Records to beat</h2><ul>${recordLines(city)}</ul>`;
+  if (result.escaped) $('nightRecords').innerHTML += '<p class="foot">The Docks open in a later update. Until then, beat your records.</p>';
   $('again').textContent = `Start day ${dayNo + 1}`;
 }
