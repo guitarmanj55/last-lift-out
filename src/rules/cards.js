@@ -53,6 +53,14 @@ function rollType(day, goldAllowed) {
   return 'normal';
 }
 
+/** One kind of card only: gold for escaping, normal for Head Start. */
+function plainOffer(day, type) {
+  const offer = [];
+  for (let n = 0; n < 3; n++) { const from = pools(day, offer)[type].filter(c => c.type === type); if (from.length) offer.push(day.rng.pick(from).id); }
+  return offer;
+}
+const offerFor = day => (day.choices[0] === 'escape' ? plainOffer(day, 'gold') : day.choices[0] === 'free' ? plainOffer(day, 'normal') : makeOffer(day));
+
 /** Draws 3 different cards. Only a first draw can be guaranteed gold, so redrawing can lose it. */
 export function makeOffer(day, isRedraw = false) {
   const { rng } = day, offer = [], sure = !isRedraw && (day.goldDry >= DRY_LIMIT || (day.dayNo === 1 && day.offers === 0)) ? rng.int(3) : -1;
@@ -72,7 +80,7 @@ export function makeOffer(day, isRedraw = false) {
 export const redrawsLeft = day => REDRAWS + day.stats.redraws - day.redrawsUsed;
 
 export function redraw(day) {
-  if (day.phase !== 'choice' || redrawsLeft(day) <= 0) return false;
+  if (day.phase !== 'choice' || day.choices[0] !== 'level' || redrawsLeft(day) <= 0) return false;
   day.redrawsUsed++; day.offer = makeOffer(day, true);
   return true;
 }
@@ -81,10 +89,10 @@ export function redraw(day) {
 export function nextChoice(day) {
   day.offer = null;
   while (day.choices.length && !day.offer) {
-    const offer = makeOffer(day);
+    const offer = offerFor(day);
     if (offer.length) day.offer = offer; else day.choices.shift();
   }
-  day.phase = day.offer ? 'choice' : 'play';
+  day.phase = day.offer ? 'choice' : day.escaped ? 'escaped' : 'play';
 }
 
 export function skipCard(day) {
@@ -98,6 +106,7 @@ function holdCard(day, id) {
   if (c.type === 'burst') day.bursts[id] = BURST_SECONDS;
   else { const own = c.type === 'gold' ? day.gold : day.today; own[id] = (own[id] ?? 0) + 1; }
   if (c.type === 'gold') day.gained.push(id);
+  if (id === 'sparePart') day.parts++;
   refreshStats(day);
   // More maximum health or stamina arrives filled
   hero.hp += Math.max(0, hero.maxHp - before.hp); hero.stamina += Math.max(0, hero.maxStamina - before.stamina);

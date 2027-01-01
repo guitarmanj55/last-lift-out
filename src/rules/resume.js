@@ -2,10 +2,11 @@
 import { cardById } from '../data/cards.js';
 import { refreshStats } from './cards.js';
 import { createDay, findWays } from './day.js';
-import { ALIVE, placeOldBody, spawnZombie } from './horde.js';
+import { ALIVE, placeCarrier, placeOldBody, spawnZombie } from './horde.js';
+import { toRoof } from './quest.js';
 import { makeRng } from './rng.js';
 
-const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'gained', 'today', 'bursts', 'startGun', 'level', 'xp', 'choices', 'offer', 'offers', 'goldDry', 'redrawsUsed', 'guns', 'gunIx'];
+const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'roof', 'escaped', 'stood', 'quest', 'gained', 'today', 'bursts', 'startGun', 'level', 'xp', 'choices', 'offer', 'offers', 'goldDry', 'redrawsUsed', 'guns', 'gunIx'];
 const HERO = ['x', 'z', 'aim', 'hp', 'stamina', 'winded'];
 const NUMBERS = ['seed', 'dayNo', 't', 'kills', 'points', 'parts', 'level', 'xp', 'offers', 'goldDry', 'redrawsUsed', 'gunIx', 'rng'];
 const AWAY = 14;
@@ -25,16 +26,20 @@ const sound = s => Boolean(s && s.hero && NUMBERS.every(k => Number.isFinite(s[k
 
 /** `given` is what createDay needs besides the snapshot: city, gold, yesterday. Returns null if the snapshot can't be used. */
 export function restoreDay(snap, given) {
-  const s = structuredClone({ gained: [], ...snap });
-  if (!sound(s)) return null;
+  const s = structuredClone({ gained: [], roof: false, escaped: false, stood: false, ...snap });
+  // A day from before there was anything to search can't be finished
+  if (!sound(s) || (given.city.hides && !s.quest)) return null;
   const day = createDay({ ...given, seed: s.seed, dayNo: s.dayNo, gun: s.startGun, body: null }), { hero } = day;
   Object.assign(day, copyOf(s, COPY)); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
   s.barrels.forEach((b, i) => { if (day.barrels[i]) Object.assign(day.barrels[i], b); });
+  const giant = day.quest?.giant ?? -1, { drops, alarms } = day.quest ?? {};
+  if (s.roof) { toRoof(day); Object.assign(day.quest, { drops, alarms }); }
   refreshStats(day); findWays(day);
   // The new horde has its own dice, so the cards still to come are the same as before
   day.rng = makeRng(s.rng ^ 0x5bd1e995);
   if (s.oldBody) placeOldBody(day, s.oldBody, AWAY);
-  const size = day.city.horde(day.t);
+  if (giant >= 0) day.quest.giant = placeCarrier(day);
+  const size = day.city.horde(day.t, day);
   for (let n = 0; n < size * 3 && day.alive < size; n++) spawnZombie(day, false);
   day.rng = makeRng(0); day.rng.state = s.rng >>> 0;
   return day;

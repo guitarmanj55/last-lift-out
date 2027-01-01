@@ -3,6 +3,7 @@ import { GUNS } from '../data/guns.js';
 import { KINDS, ZOMBIES } from '../data/zombies.js';
 import { gainXp, returnCard } from './cards.js';
 import { rayStop } from './city.js';
+import { dropFrom, hitCar, makeNoise } from './quest.js';
 import { ALIVE, DEAD } from './horde.js';
 
 const ASSIST_ANGLE = 0.19, ASSIST_RANGE = 15, ASSIST_PULL = 0.65;
@@ -38,6 +39,7 @@ export function hurtZombie(day, i, { dmg, dx, dz, knock = 0, lift = 0 }) {
   day.points += ZOMBIES[kind].points;
   gainXp(day, ZOMBIES[kind].xp);
   day.events.push({ type: 'kill', kind, x: h.x[i], z: h.z[i], dx, dz, hard: lift > 0 });
+  dropFrom(day, i);
   if (kind === 'old') returnCard(day);
   return true;
 }
@@ -47,6 +49,7 @@ export function hurtHero(day, dmg) {
   if (day.phase === 'dead') return;
   hero.hp = Math.max(0, hero.hp - dmg * day.stats.hurt);
   day.events.push({ type: 'bite', dmg });
+  if (hero.hp <= 0 && day.stats.lastStand && !day.stood) { day.stood = true; hero.hp = day.stats.lastStand; day.events.push({ type: 'stand' }); }
   if (hero.hp <= 0) { day.phase = 'dead'; day.choices = []; day.offer = null; day.events.push({ type: 'dead' }); }
 }
 
@@ -89,9 +92,11 @@ function shoot(day, gun, g) {
       if (k === pierce - 1) { len = hit.t; blocked = true; }
     }
     if (stop.barrel && !blocked && !stop.barrel.fuse) stop.barrel.fuse = 0.05;
+    if (!blocked && !stop.barrel && len < g.range) hitCar(day, ox + dx * len, oz + dz * len);
     rays.push({ dx, dz, len });
   }
   if (g.pellets > 1) { hero.vx -= sx * 2.2; hero.vz -= sz * 2.2; }
+  makeNoise(day, ox, oz, g.noise);
   day.events.push({ type: 'shot', gun: gun.id, x: ox, z: oz, aim: hero.aim, rays });
 }
 

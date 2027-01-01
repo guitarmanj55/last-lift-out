@@ -57,4 +57,5 @@ export const cardById = id => byId.get(id);
 export const ALL_CARDS = CARDS.map(c => c.id);
 /** Cards whose effects work so far. Only these are offered. */
 export const READY = ['thickSkin', 'ironLungs', 'goodBoots', 'steadyHands', 'quickFingers', 'quickStudy', 'secondLook', 'luckyBreak',
-  'hotLoads', 'hairTrigger', 'softSpot', 'hollowPoint', 'heavyHitter', 'padding', 'slowDrip', 'quickStep', 'secondWind', 'nightSchool', 'glassCannon', 'redMist'];
+  'hotLoads', 'hairTrigger', 'softSpot', 'hollowPoint', 'heavyHitter', 'padding', 'slowDrip', 'quickStep', 'secondWind', 'nightSchool', 'glassCannon', 'redMist',
+  'magnetHands', 'fieldMedic', 'headStart', 'lastStand', 'scavenger', 'sparePart', 'loudMouth'];

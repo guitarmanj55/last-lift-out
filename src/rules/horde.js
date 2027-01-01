@@ -52,14 +52,25 @@ export function placeOldBody(day, near, least) {
   }
 }
 
+/** The giant that carries a part: out of view, but close enough to find you. Returns its slot, or -1. */
+export function placeCarrier(day) {
+  const { rng, hero, city, field } = day;
+  for (let n = 0; n < 60; n++) {
+    const x = hero.x + rng.range(-40, 40), z = hero.z + rng.range(-40, 34);
+    if (!inView(hero, x, z) && walkable(city, x, z, 0.6) && field.at(x, z) < LOST) return putZombie(day, 'giant', x, z);
+  }
+  return -1;
+}
+
 /** Brings one zombie in: from a dark gap if `doors`, or from somewhere near that you can't see. Returns -1 if no place was found. */
 export function spawnZombie(day, doors = true) {
   const { rng, city, hero, field } = day, roll = rng.next(), kind = roll < 0.03 ? 'giant' : roll < 0.24 ? 'runner' : 'walker';
   const unaware = city.wander && rng.next() < city.wander(day.t);
   const put = (x, z) => { const i = putZombie(day, kind, x, z); if (i >= 0 && unaware) day.horde.hunt[i] = 0; return i; };
-  if (doors && rng.next() < 0.3) {
-    const near = city.doors.filter(d => { const away = Math.hypot(d.x - hero.x, d.z - hero.z); return away > 10 && away < 34; });
+  if (city.doorsOnly || (doors && rng.next() < 0.3)) {
+    const near = city.doors.filter(d => { const away = Math.hypot(d.x - hero.x, d.z - hero.z); return away > 9 && away < 36; });
     if (near.length) { const d = rng.pick(near), x = d.x + rng.range(-1, 1), z = d.z + rng.range(-1.5, 1.5); if (walkable(city, x, z, 0.35)) return put(x, z); }
+    if (city.doorsOnly) return -1;
   }
   for (let n = 0; n < 40; n++) {
     const x = hero.x + rng.range(-36, 36), z = hero.z + rng.range(-36, 30);
@@ -109,7 +120,7 @@ function walk(day, i, dt, onBite) {
   if ((day.tick + i) % 15 === 0) {
     h.see[i] = away < SIGHT && clearWay(day.grid, h.x[i], h.z[i], hero.x, hero.z) ? 1 : 0;
     if (h.see[i]) h.hunt[i] = Math.max(h.hunt[i], 8);
-    if (h.kind[i] !== 3 && !inView(hero, h.x[i], h.z[i]) && day.field.at(h.x[i], h.z[i]) > LOST) { h.state[i] = FREE; day.alive--; return; }
+    if (h.kind[i] !== 3 && day.quest?.giant !== i && !inView(hero, h.x[i], h.z[i]) && day.field.at(h.x[i], h.z[i]) > LOST) { h.state[i] = FREE; day.alive--; return; }
   }
   h.hunt[i] -= dt;
   if (h.hunt[i] <= 0) { const a = h.seed[i] + Math.sin(h.t[i] * 0.13 + h.seed[i]) * 2.5; goalX = h.x[i] + Math.sin(a) * 9; goalZ = h.z[i] + Math.cos(a) * 9; pace = 0.35; }

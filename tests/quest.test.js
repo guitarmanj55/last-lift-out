@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cardById } from '../src/data/cards.js';
+import { DOWNTOWN } from '../src/data/downtown.js';
+import { pickCard, skipCard } from '../src/rules/cards.js';
+import { hurtHero, hurtZombie } from '../src/rules/combat.js';
+import { createDay, stepDay, STEP, takeEvents } from '../src/rules/day.js';
+import { ALIVE, putZombie } from '../src/rules/horde.js';
+import { goUp, makeNoise, marker, useMedkit } from '../src/rules/quest.js';
+import { restoreDay, snapshotDay } from '../src/rules/resume.js';
+import { dayResult, scoreOf } from '../src/rules/score.js';
+
+const still = { mx: 0, mz: 0, aim: null, fire: false, sprint: false, swap: false };
+const newDay = (over = {}) => { const d = createDay({ seed: 5, dayNo: 2, city: DOWNTOWN, ...over }); d.target = 0; return d; };
+const run = (d, s) => { for (let i = 0; i < Math.round(s / STEP); i++) stepDay(d, still, STEP); return d; };
+const moveTo = (d, { x, z }) => Object.assign(d.hero, { x, z, vx: 0, vz: 0 });
+const beside = h => ({ x: h.x - 1.3, z: h.z });
+const partHide = d => d.quest.hides.findIndex(h => h.part), emptyHide = d => d.quest.hides.findIndex(h => !h.part);
+const types = d => takeEvents(d).map(e => e.type);
+const slay = { dmg: 1e9, dx: 1, dz: 0 };
+
+test('4 of 10 hiding places hold a part, and they move from day to day', () => {
+  const sets = new Set();
+  for (let seed = 1; seed <= 50; seed++) { const { hides } = newDay({ seed }).quest; assert.equal(hides.length, 10); assert.equal(hides.filter(h => h.part).length, 4); sets.add(hides.map(h => +h.part).join('')); }
+  assert.ok(sets.size > 30, `${sets.size}`);
+});
+
+test('searching takes 2 s standing close; walking away resets it', () => {
+  const d = newDay(), i = partHide(d), h = d.quest.hides[i];
+  moveTo(d, beside(h)); run(d, 1.9);
+  assert.equal(d.parts, 0);
+  moveTo(d, { x: h.x - 6, z: h.z }); run(d, 0.2); moveTo(d, beside(h)); run(d, 1.9);
+  assert.equal(d.parts, 0, 'starts again');
+  run(d, 0.2);
+  assert.equal(d.parts, 1); assert.ok(types(d).includes('part'));
+  run(d, 5); assert.equal(d.parts, 1, 'only once');
+});
+
+test('an empty hiding place still gives something to heal with', () => {
+  const d = newDay(), h = d.quest.hides[emptyHide(d)];
+  moveTo(d, beside(h)); d.hero.hp = 10; run(d, 2.2);
+  assert.equal(d.parts, 0); assert.ok(d.hero.hp > 10 || d.quest.medkits === 1);
+});
+
+test('the giant arrives at 5:00 and drops a part', () => {
+  const d = newDay();
+  run(d, 1); assert.equal(d.quest.giant, -1);
+  d.quest.clock = 300.01; run(d, 0.1);
+  d.xp = -1e9;
+  const i = d.quest.giant; assert.ok(i >= 0 && d.horde.state[i] === ALIVE);
+  hurtZombie(d, i, slay); run(d, 0.05);
+  const drop = d.quest.drops.find(o => o.kind === 'part'); assert.ok(drop);
+  moveTo(d, drop); run(d, 0.05);
+  assert.equal(d.parts, 1);
+  d.quest.clock = 200; run(d, 0.1); assert.equal(d.quest.giant, -1, 'comes once');
+});
+
+test('the lift opens only with 4 parts', () => {
+  const d = newDay(); moveTo(d, d.city.tower);
+  d.parts = 3; run(d, 0.5); assert.equal(d.roof, false);
+  d.parts = 4; run(d, 0.05); assert.equal(d.roof, true);
+  assert.ok(types(d).includes('roof')); assert.equal(scoreOf(d), Math.floor(d.t) + 600 + 500);
+});
+
+test('at 10:00 before the roof the day ends in death', () => {
+  const d = newDay(); d.quest.clock = 0.05; run(d, 0.2);
+  assert.equal(d.phase, 'dead'); assert.ok(types(d).includes('bombed'));
+});
+
+test('the roof lasts 2:00, then the day is escaped', () => {
+  const d = newDay(); d.parts = 4; goUp(d);
+  for (let n = 0; n < 119.9 / STEP; n++) stepDay(d, still, STEP);
+  assert.equal(d.escaped, false);
+  run(d, 0.3);
+  assert.equal(d.escaped, true);
+  assert.deepEqual([d.phase, d.offer.length, d.offer.every(id => cardById(id).type === 'gold')], ['choice', 3, true]);
+  assert.ok(pickCard(d, d.offer[0]));
+  assert.equal(d.phase, 'escaped'); assert.equal(dayResult(d).escaped, true); assert.equal(dayResult(d).fellAt, null);
+});
+
+test('escaping offers fewer cards if fewer remain, and none at the very end', () => {
+  const all = Object.fromEntries(['thickSkin', 'ironLungs', 'goodBoots', 'steadyHands', 'quickFingers', 'quickStudy', 'magnetHands', 'secondLook', 'luckyBreak', 'fieldMedic', 'headStart', 'lastStand'].map(id => [id, cardById(id).max]));
+  for (const [gold, n] of [[{ ...all, thickSkin: 4 }, 1], [all, 0]]) {
+    const d = newDay({ gold }); while (d.phase === 'choice') skipCard(d); d.choices = [];
+    goUp(d); d.quest.roofClock = 0.01; run(d, 0.05);
+    assert.equal(d.escaped, true); assert.equal(d.offer?.length ?? 0, n); assert.equal(d.phase, n ? 'choice' : 'escaped');
+  }
+});
+
+test('dying and escaping in the same step counts as escaped', () => {
+  const d = newDay(); goUp(d); run(d, 0.1); takeEvents(d);
+  d.quest.roofClock = STEP / 2; d.hero.hp = 1;
+  const i = putZombie(d, 'giant', d.hero.x + 1, d.hero.z); d.horde.atk[i] = 0;
+  stepDay(d, still, STEP);
+  const seen = types(d);
+  assert.ok(d.escaped && seen.includes('escaped') && !seen.includes('dead'), seen.join());
+});
+
+test('the clock stops during a card choice', () => {
+  const d = newDay(); run(d, 1); d.choices.push('level'); run(d, 0.05);
+  assert.equal(d.phase, 'choice'); const { clock } = d.quest; run(d, 2); assert.equal(d.quest.clock, clock);
+});
+
+test('hearts heal 25, medkits heal fully, at most 3 medkits', () => {
+  const d = newDay(), put = kind => { d.quest.drops.push({ kind, x: d.hero.x, z: d.hero.z, t: 0 }); run(d, 0.05); };
+  d.hero.hp = 40; put('heart'); assert.equal(Math.round(d.hero.hp), 65);
+  for (let n = 0; n < 5; n++) put('medkit');
+  assert.equal(d.quest.medkits, 3);
+  assert.ok(useMedkit(d)); assert.equal(d.hero.hp, d.hero.maxHp); assert.equal(d.quest.medkits, 2);
+  assert.equal(useMedkit(d), false, 'never wasted at full health');
+  put('heart'); assert.equal(d.quest.drops.filter(o => o.kind === 'heart').length, 1, 'a heart waits until you need it');
+});
+
+test('about 4 in 100 kills drop a heart, 25% more with each Scavenger, none with Blood Bank', () => {
+  const rate = today => { const d = newDay(); let n = 0; d.xp = -1e9; Object.assign(d.today, today); d.stats.pickups = 1 + 0.25 * (today.scavenger ?? 0); d.stats.noHearts = today.bloodBank ?? 0; for (let k = 0; k < 6000; k++) { hurtZombie(d, putZombie(d, 'walker', 0, -9), slay); n += d.quest.drops.length; d.quest.drops = []; } return n / 60; };
+  const plain = rate({}); assert.ok(plain > 3 && plain < 5, `${plain}`);
+  assert.ok(rate({ scavenger: 2 }) > plain * 1.2); assert.equal(rate({ bloodBank: 1 }), 0);
+});
+
+test('noise draws zombies inside its radius only, twice as far with Loud Mouth', () => {
+  const d = newDay(), near = putZombie(d, 'walker', -40, -9), far = putZombie(d, 'walker', -20, -9), heard = () => [near, far].map(i => d.horde.hunt[i] > 0);
+  const hush = () => { d.horde.hunt[near] = d.horde.hunt[far] = 0; };
+  hush(); makeNoise(d, -45, -9, 14); assert.deepEqual(heard(), [true, false]);
+  hush(); d.stats.noise = 2; makeNoise(d, -45, -9, 14); assert.deepEqual(heard(), [true, true]);
+});
+
+test('a shot is heard, and hitting an alarmed car calls everyone for 8 s', () => {
+  const d = newDay(), i = putZombie(d, 'walker', d.hero.x + 12, d.hero.z + 2); d.horde.hunt[i] = 0; d.horde.speed[i] = 0;
+  stepDay(d, { ...still, fire: true, aim: 0 }, STEP); assert.ok(d.horde.hunt[i] > 0);
+  const car = { ...d.city.wrecks[0], alarm: true }; d.city.wrecks[0] = car; moveTo(d, { x: car.x + 4, z: car.z }); d.hero.aim = -Math.PI / 2; takeEvents(d);
+  for (let n = 0; n < 60; n++) stepDay(d, { ...still, fire: true, aim: -Math.PI / 2 }, STEP);
+  assert.ok(types(d).includes('alarm')); assert.ok(d.quest.alarms.length === 1);
+  run(d, 9); assert.equal(d.quest.alarms.length, 0);
+});
+
+test('the street horde goes from 40 to 150 by 10:00, and to 200 on the roof', () => {
+  assert.deepEqual([0, 600, 900].map(t => DOWNTOWN.horde(t)), [40, 150, 150]);
+  const d = newDay(); goUp(d); d.target = null; d.hero.hp = 1e9; d.xp = -1e9;
+  for (let n = 0; n < 80 / STEP; n++) { d.hero.hp = 1e9; stepDay(d, still, STEP); }
+  assert.equal(d.alive, 200);
+  const b = d.city.bounds; for (let i = 0; i < d.horde.cap; i++) if (d.horde.state[i] === ALIVE) assert.ok(d.horde.x[i] >= b.x0 && d.horde.x[i] <= b.x1);
+});
+
+test('the marker points to the area of the nearest unsearched place, then to the lift', () => {
+  const d = newDay(), m = marker(d), near = d.quest.hides.reduce((a, h) => (Math.hypot(h.x - d.hero.x, h.z - d.hero.z) < Math.hypot(a.x - d.hero.x, a.z - d.hero.z) ? h : a));
+  assert.ok(m.kind === 'search' && Math.abs(m.x - near.x) <= 15 && Math.abs(m.z - near.z) <= 15 && (m.x !== near.x || m.z !== near.z), 'not the exact spot');
+  d.parts = 4; assert.deepEqual(marker(d), { kind: 'lift', ...DOWNTOWN.tower });
+  goUp(d); assert.equal(marker(d), null);
+});
+
+test('the gold and normal cards about searching and surviving do what they say', () => {
+  let d = newDay({ gold: { magnetHands: 3 } }); moveTo(d, beside(d.quest.hides[partHide(d)])); run(d, 2 / 1.24 + 0.05); assert.equal(d.parts, 1, 'Magnet Hands');
+  assert.equal(newDay({ gold: { fieldMedic: 2 } }).quest.medkits, 2, 'Field Medic');
+  d = newDay({ gold: { headStart: 2 } }); run(d, 0.05);
+  for (let n = 0; n < 2; n++) { assert.equal(d.phase, 'choice', 'Head Start'); assert.ok(d.offer.every(id => cardById(id).type === 'normal')); skipCard(d); }
+  assert.equal(d.phase, 'play');
+  d = newDay({ gold: { lastStand: 1 } }); hurtHero(d, 999); assert.deepEqual([d.phase, d.hero.hp], ['play', 30], 'Last Stand'); hurtHero(d, 999); assert.equal(d.phase, 'dead', 'once a day');
+  d = newDay(); d.phase = 'choice'; d.choices = ['level']; d.offer = ['sparePart', 'hotLoads', 'padding']; pickCard(d, 'sparePart'); assert.equal(d.parts, 1, 'Spare Part');
+});
+
+test('a day carries on with its parts, clock and roof', () => {
+  const given = { city: DOWNTOWN, gold: {}, yesterday: null }, back = d => restoreDay(JSON.parse(JSON.stringify(snapshotDay(d))), given);
+  const d = newDay(); d.quest.clock = 250; run(d, 0.1); moveTo(d, beside(d.quest.hides[partHide(d)])); run(d, 2.2);
+  let r = back(d);
+  assert.deepEqual([r.parts, r.quest.clock, r.quest.hides, r.city.wrecks], [1, d.quest.clock, d.quest.hides, d.city.wrecks]);
+  assert.ok(r.quest.giant >= 0 && r.horde.state[r.quest.giant] === ALIVE, 'the giant is still out there');
+  goUp(d); run(d, 10); r = back(d);
+  assert.ok(r.roof && Math.abs(r.quest.roofClock - d.quest.roofClock) < 1e-9 && r.hero.x === d.hero.x);
+  d.quest.roofClock = 0.01; run(d, 0.05); r = back(d);
+  assert.deepEqual([r.phase, r.escaped, r.offer], ['choice', true, d.offer], 'the escape card still waits');
+  assert.deepEqual(dayResult({ ...d, escaped: false }).fellAt, DOWNTOWN.tower, 'dying on the roof leaves your body at the tower');
+});

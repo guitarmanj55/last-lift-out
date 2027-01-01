@@ -3,6 +3,8 @@
 //   north street      z -52..-40     west street    x -58..-47
 //   neon high street  z -16..-2      middle street  x -12..-1
 //   south street      z 22..34       east street    x 38..49
+import { ROOF } from './roof.js';
+
 const building = (x0, x1, z0, z1, h, style = 'shops') => ({ x0, x1, z0, z1, h, style });
 const wall = (x0, x1, z0, z1) => ({ x0, x1, z0, z1, low: true }); // bullets pass over
 
@@ -45,6 +47,7 @@ const HIDES = [
 const car = c => [-1.4, 0, 1.4].map(o => ({ x: c.x + Math.cos(c.turn) * o, z: c.z - Math.sin(c.turn) * o, r: 1.02 }));
 
 export const DOWNTOWN = {
+  roof: ROOF,
   name: 'Downtown', w: 160, d: 120,
   bounds: { x0: -79, x1: 79, z0: -57.5, z1: 59.5 },
   start: { x: -70, z: 28 },

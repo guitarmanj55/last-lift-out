@@ -5,6 +5,7 @@ import { nextChoice, refreshStats, stepBursts } from './cards.js';
 import { layOut, makeGrid, pathField, pushOut } from './city.js';
 import { assistAim, hurtHero, stepBarrels, stepGuns, swapGun } from './combat.js';
 import { ALIVE, HERO_R, makeHorde, placeOldBody, spawnZombie, stepHorde } from './horde.js';
+import { makeQuest, stepQuest, useMedkit } from './quest.js';
 import { makeRng } from './rng.js';
 
 export const STEP = 1 / 60;
@@ -21,13 +22,17 @@ export function createDay({ seed, dayNo = 1, city: streets, gold = {}, gun = 'pi
     yesterday, oldBody: -1, // only to bring back the body, and one of its cards
     spawnBank: 0, events: [], tick: 0, grid: makeGrid(city), field: null,
     gold: { ...gold }, today: {}, bursts: {}, enabled, startGun: gun,
-    level: 1, xp: 0, choices: [], offer: null, offers: 0, goldDry: 0, redrawsUsed: 0,
+    stood: false, level: 1, xp: 0, choices: [], offer: null, offers: 0, goldDry: 0, redrawsUsed: 0,
     hero: { x: city.start.x, z: city.start.z, px: city.start.x, pz: city.start.z, pAim: Math.PI / 2, vx: 0, vz: 0, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, winded: false, sprinting: false, aim: Math.PI / 2, cool: 0, quiet: 0 },
     guns: ['pistol', 'shotgun'].map(id => ({ id, ammo: GUNS[id].mag, reloading: 0 })), gunIx: 0,
     horde: makeHorde(city),
     barrels: city.barrels.map(b => ({ x: b.x, z: b.z, gone: false, fuse: 0, back: 0 })),
   };
   refreshStats(day);
+  day.findWays = () => findWays(day);
+  day.quest = makeQuest(city, seed, day.stats.medkits);
+  // Head Start's free cards wait for you at the start
+  if (day.quest) for (let n = 0; n < day.stats.freeCards; n++) day.choices.push('free');
   day.hero.hp = day.hero.maxHp; day.hero.stamina = day.hero.maxStamina;
   findWays(day);
   if (body) placeOldBody(day, body, BODY_AWAY);
@@ -43,7 +48,7 @@ export function advance(day, input, seconds) {
   while (day.spare >= STEP - 1e-9) {
     day.spare = Math.max(0, day.spare - STEP);
     stepDay(day, input, STEP);
-    input.swap = false;
+    input.swap = input.heal = false;
   }
 }
 
@@ -70,12 +75,14 @@ export function stepDay(day, input, dt) {
   if (day.stats.heal) hero.hp = Math.min(hero.maxHp, hero.hp + day.stats.heal * dt);
   moveHero(day, input, dt);
   if (input.swap) swapGun(day);
+  if (input.heal) useMedkit(day);
   stepGuns(day, input.fire, dt);
   stepBarrels(day, dt);
-  const target = day.target ?? day.city.horde(day.t);
+  const target = day.target ?? day.city.horde(day.t, day);
   day.spawnBank = Math.min(8, day.spawnBank + dt * SPAWN_RATE);
   while (day.spawnBank >= 1 && day.alive < target) { day.spawnBank--; if (spawnZombie(day) < 0) break; }
   stepHorde(day, dt, dmg => hurtHero(day, dmg));
+  stepQuest(day, dt);
   if (day.phase === 'play' && day.choices.length) { nextChoice(day); if (day.offer) day.events.push({ type: 'level', level: day.level }); }
 }
 
