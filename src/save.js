@@ -3,7 +3,7 @@ import { CARDS, FIRST_DECK } from './data/cards.js';
 
 const KEY = 'last-lift-out:save', OLD = `${KEY}-old`, DAY = 'last-lift-out:day', VERSION = 1;
 const CITIES = ['downtown'];
-const SETTINGS = { sound: true, shake: true, blood: true, shadows: true, swapSticks: false };
+const SETTINGS = { sound: true, music: true, shake: true, blood: true, shadows: true, swapSticks: false };
 const GOLD = new Map(CARDS.filter(c => c.type === 'gold').map(c => [c.id, c.max]));
 /** Cards to find, apart from gold: taking a gold card is what finds it. */
 const TO_FIND = CARDS.filter(c => c.type !== 'gold' && !FIRST_DECK.includes(c.id)).map(c => c.id);

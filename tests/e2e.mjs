@@ -218,6 +218,8 @@ async function getOut(page, { check }) {
   await page.waitForTimeout(700);
   await shot(page, 'marker');
   const marker = await page.locator('#marker').boundingBox();
+  const note = await page.locator('#note').boundingBox();
+  check('the marker keeps clear of messages', marker && (marker.y >= note.y + note.height || marker.y + marker.height <= note.y || marker.x >= note.x + note.width || marker.x + marker.width <= note.x), JSON.stringify({ marker, note }));
   check('the marker points the way, inside the screen', marker && marker.x >= 0 && marker.x + marker.width <= 874 && marker.y >= 0 && marker.y + marker.height <= 402, JSON.stringify(marker));
   const go = (pick) => page.evaluate((what) => { const { day, view } = window.debug, q = day.quest, h = what === 'tower' ? { x: 65, z: -16 } : q.hides.find((o) => (what === 'part' ? o.part : o.gift === 'medkit') && !o.done); const x = h.x + (what === 'tower' ? 0 : -1.3); Object.assign(day.hero, { x, px: x, z: h.z, pz: h.z, vx: 0, vz: 0 }); view.at.x = h.x; view.at.z = h.z; }, pick);
   await go('part'); await page.waitForTimeout(1300);
@@ -325,8 +327,15 @@ async function settings(page, { check }) {
   await page.waitForFunction(() => window.debug?.day);
   const now = () => page.evaluate(() => { const g = window.debug, { shakes, shadows, fx } = g.view; return { mode: g.mode, sound: g.sound.on, ac: g.sound.ac?.state, shake: shakes, blood: fx.bloody, shadows, torch: g.view.hero.torch?.castShadow, swapped: g.controls.swapped, day: g.save.data.dayNo, gold: g.save.data.gold }; });
   await page.evaluate(() => { const { save } = window.debug; save.addGold('thickSkin'); save.addGold('thickSkin'); save.endDay({ score: 9, t: 80, kills: 4 }); });
+  check('no sound before the first tap', (await now()).ac === undefined);
   await page.tap('#menu .settingsBtn');
-  check('no sound before the first tap that can start it', (await now()).ac === undefined);
+  const music = await page.waitForFunction(() => window.debug.sound.score, null, { timeout: 20000 }).then(() => true, () => false);
+  check('the first tap starts the music', music && (await now()).ac === 'running');
+  const volume = () => page.evaluate(() => window.debug.sound.score?.out.gain.value);
+  await page.tap('[data-key=music]'); await page.waitForTimeout(1500);
+  check('Music off is silent and leaves the other sounds', (await volume()) < 0.02 && (await now()).ac === 'running', String(await volume()));
+  await page.tap('[data-key=music]'); await page.waitForTimeout(1500);
+  check('Music on brings it back', (await volume()) > 0.9, String(await volume()));
   await shot(page, 'settings');
   for (const key of ['sound', 'shake', 'blood', 'shadows', 'swapSticks']) await page.tap(`[data-key=${key}]`);
   const off = await now();

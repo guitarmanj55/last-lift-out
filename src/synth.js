@@ -36,8 +36,8 @@ function rush(d, sr, rng, at, len, f0, f1, vol, shape = k => Math.exp(-k * 5)) {
 export function rain(sr, rng, seconds = 7) {
   const sides = [blank(sr, seconds), blank(sr, seconds)], n = sides[0].length;
   const both = (at, freq, decay, vol, slide) => { const pan = rng.next(); tap(sides[0], sr, at, freq, decay, vol * Math.sqrt(1 - pan), slide, true); tap(sides[1], sr, at, freq, decay, vol * Math.sqrt(pan), slide, true); };
-  for (let i = 0; i < 190 * seconds; i++) both(rng.range(0, seconds), rng.range(700, 2600), rng.range(0.0008, 0.003), 0.05 + 0.5 * rng.next() ** 7);
-  for (let i = 0; i < 9 * seconds; i++) both(rng.range(0, seconds), rng.range(420, 1100), rng.range(0.006, 0.016), rng.range(0.1, 0.34), rng.range(1.3, 1.9));
+  for (let i = 0; i < 60 * seconds; i++) both(rng.range(0, seconds), rng.range(700, 2600), rng.range(0.0008, 0.003), 0.05 + 0.5 * rng.next() ** 7);
+  for (let i = 0; i < 3 * seconds; i++) both(rng.range(0, seconds), rng.range(420, 1100), rng.range(0.006, 0.016), rng.range(0.1, 0.34), rng.range(1.3, 1.9));
   // The wash is the distant downpour: dark, quiet, and swelling slowly. The ends overlap so it repeats unheard
   for (const d of sides) {
     const over = sr >> 1, wash = new Float32Array(n + over), c = 1 - Math.exp(-TAU * 320 / sr);

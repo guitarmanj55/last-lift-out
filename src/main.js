@@ -69,6 +69,7 @@ const game = {
     if (mode === 'menu') drawMorning(save, game.live ? { t: game.day.t, score: scoreOf(game.day) } : null);
     // Settings opened from Pause stays as quiet as Pause
     if (mode !== 'settings') sound.pause(mode === 'paused');
+    if (mode !== 'play') sound.tension(0);
     game.debug?.show(mode === 'paused' || mode === 'menu');
   },
   startSound() { sound.start(); },
@@ -85,7 +86,7 @@ const choice = new Choice({
 game.choice = choice;
 
 const settings = new Settings(save, {
-  apply(s) { sound.setOn(s.sound); game.view.applySettings(s); game.controls.swapped = s.swapSticks; },
+  apply(s) { sound.setOn(s.sound); sound.setMusic(s.music); game.view.applySettings(s); game.controls.swapped = s.swapSticks; },
   // A new save means any day under way belongs to the old one
   replaced() { game.live = false; game.home(); },
   close(from) { game.setMode(from); },
@@ -164,6 +165,8 @@ function loop(now) {
   if (game.mode === 'play' && day.phase === 'choice') { game.setMode('choice'); choice.open(day); }
 }
 
+// Any button on the first screen starts the sound, as iOS needs a tap
+$('menu').addEventListener('click', () => sound.start());
 $('play').onclick = () => { if (doors.moving) return; sound.start(); game.begin(go => doors.leave(go)); };
 $('again').onclick = () => { if (nightReady()) { sound.start(); game.begin(); } };
 $('homeBtn').onclick = () => { if (nightReady()) game.home(); };
@@ -182,7 +185,7 @@ $('pauseBtn').addEventListener('pointerdown', () => game.pause());
 $('healBtn').addEventListener('pointerdown', () => { game.controls.heal = true; });
 // A phone call stops the sound; the next touch brings it back
 $('pad').addEventListener('pointerdown', () => sound.start());
-document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); else game.view.stale = true; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { game.pause(); sound.pause(true); } else { game.view.stale = true; if (game.mode !== 'paused') sound.pause(false); } });
 window.addEventListener('blur', () => game.pause());
 window.addEventListener('pagehide', () => game.pause());
 portrait.addEventListener('change', () => { if (portrait.matches) game.pause(); });

@@ -31,8 +31,9 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #hud #healBtn { right: var(--r); top: calc(var(--t) + 52px); }
 #parts { display: flex; gap: 5px; margin: 2px 0 4px; }
 #parts b { width: 16px; height: 12px; border-radius: 2px; border: 2px solid rgba(127, 208, 238, .65); background: rgba(0, 0, 0, .45); } #parts b.on { background: #7fd0ee; border-color: #7fd0ee; }
-#marker { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; color: #bfe6f6; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px #000; white-space: nowrap; }
-#marker i { width: 0; height: 0; border: 8px solid transparent; border-left: 13px solid #7fd0ee; border-right: 0; filter: drop-shadow(0 0 3px #000); }
+#marker { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; color: #bfe6f6; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px #000; white-space: nowrap; }
+/* Long and notched: a plain triangle looks the same pointing three ways */
+#marker i { flex: none; width: 22px; height: 16px; background: #7fd0ee; clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); }
 #searching { position: absolute; left: 0; top: 0; width: 92px; margin-left: -46px; text-align: center; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px #000; } #searching .bar { width: 92px; height: 6px; } #searching .bar i { background: #7fd0ee; }
 #score.late { color: #ff8a80; font-weight: 700; }
 #fade { position: fixed; inset: 0; background: #05070c; opacity: 0; pointer-events: none; } #fade.on { animation: fade 1.4s ease-out; } @keyframes fade { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
@@ -48,7 +49,7 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #debug table { border-collapse: collapse; } #debug td, #debug th { padding: 1px 14px 1px 0; text-align: left; font-weight: 500; }
 #debug .row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 
-#note { position: absolute; left: 50%; top: calc(var(--t) + 52px); transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: rgba(5, 7, 12, .8); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .25s; }
+#note { position: absolute; left: 50%; top: calc(var(--t) + 52px); transform: translateX(-50%); z-index: 1; padding: 6px 14px; border-radius: 8px; background: rgba(5, 7, 12, .92); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 #note.on { opacity: 1; }
 #xpBar i { background: var(--text); }
 #bursts { color: var(--blue); font-weight: 700; }

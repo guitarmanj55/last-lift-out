@@ -1,9 +1,11 @@
 // Sound, made in the app (see synth.js). Starts from a tap, as iOS requires. Reads the day and its events; never changes them.
 import { ALIVE } from './rules/horde.js';
 import { makeRng } from './rules/rng.js';
+import { MUSIC_RATE } from './music.js';
 import { rain, SOUNDS } from './synth.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
+const RAIN = 0.055, CALM = 0.2, TENSE = 0.24;
 const VOICES = 16, HEARD = 24, STRIDE = 2.1;
 // How many versions of each to make, so repeats don't sound like repeats
 // Each gun's shot: lowest and highest pitch, length, loudness, thump
@@ -14,10 +16,27 @@ const SHOTS = {
 const TAKES = { groan: 7, step: 4, splat: 3, thump: 2, casing: 2 };
 
 export class Sound {
-  constructor() { this.on = true; this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, pulse: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
+  constructor() { this.on = true; this.musicOn = true; this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, pulse: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
 
   /** The Sound setting. Off means silent at once, and nothing is worked out for it. */
   setOn(on) { this.on = on; if (on) this.ac?.resume(); else this.ac?.suspend(); }
+
+  /** The Music setting. It is only made once it is wanted. */
+  setMusic(on) { this.musicOn = on; if (this.score) { const { gain } = this.score.out; gain.cancelScheduledValues(0); gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, 0.2); } else if (on && this.ready) this.startMusic(); }
+
+  startMusic() {
+    if (this.score || this.writing) return;
+    const { ac } = this, writer = this.writing = new Worker(new URL('./music-worker.js', import.meta.url), { type: 'module' });
+    writer.onmessage = ({ data: { calm, tense } }) => {
+      writer.terminate();
+      const out = ac.createGain(), at = ac.currentTime + 0.1, layer = (sides, vol) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = this.buffer(sides, MUSIC_RATE); s.loop = true; g.gain.value = vol; s.connect(g).connect(out); s.start(at); return g; };
+      out.gain.value = 0; out.gain.setTargetAtTime(this.musicOn ? 1 : 0, at, 1.2); out.connect(this.out);
+      layer(calm, CALM); this.score = { out, tense: layer(tense, 0) }; this.writing = null;
+    };
+  }
+
+  /** How near they are, 0 to 1: brings in the heavy half of the music, slowly. */
+  tension(k) { if (this.score) this.score.tense.gain.setTargetAtTime(TENSE * k, this.ac.currentTime, 1.5); }
 
   start() {
     if (!this.on) return;
@@ -31,12 +50,12 @@ export class Sound {
     ac.resume();
     // One sound per pause, so the first tap never stalls the picture
     const jobs = [() => this.startRain(), ...Object.keys(SOUNDS).flatMap(name => Array.from({ length: TAKES[name] ?? 1 }, () => () => this.make(name)))];
-    const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 12); };
+    const next = () => { jobs.shift()?.(); if (jobs.length) setTimeout(next, 12); else { this.ready = true; if (this.musicOn) this.startMusic(); } };
     setTimeout(next, 30);
   }
 
-  buffer(sides) {
-    const b = this.ac.createBuffer(sides.length, sides[0].length, this.ac.sampleRate);
+  buffer(sides, rate = this.ac.sampleRate) {
+    const b = this.ac.createBuffer(sides.length, sides[0].length, rate);
     sides.forEach((s, i) => { b.getChannelData(i).set(s); });
     return b;
   }
@@ -44,7 +63,7 @@ export class Sound {
   startRain() {
     const { ac } = this, s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime;
     s.buffer = this.buffer(rain(ac.sampleRate, makeRng(Math.random() * 2 ** 32))); s.loop = true;
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 2);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(RAIN, t + 2);
     s.connect(g).connect(this.out); s.start();
   }
 
@@ -76,6 +95,7 @@ export class Sound {
       const near = [];
       for (let i = 0; i < h.cap; i++) if (h.state[i] === ALIVE && Math.hypot(h.x[i] - hero.x, h.z[i] - hero.z) < 17) near.push(i);
       if (near.length) { const i = near[Math.floor(Math.random() * near.length)]; this.say('groan', 0.5, { at: { x: h.x[i], z: h.z[i] }, rate: h.size[i] > 1.3 ? 0.62 : h.kind[i] === 1 ? rand(1.25, 1.5) : rand(0.85, 1.15) }); }
+      this.tension(day.roof || (day.quest && day.quest.clock < 60) ? 1 : Math.max(0, Math.min(1, (near.length - 3) / 10)));
       // More zombies groan more often
       wait.groan = rand(0.7, 1.5) / Math.max(0.5, Math.min(3, near.length / 9));
     }

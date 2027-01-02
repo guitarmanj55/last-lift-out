@@ -169,10 +169,14 @@ test('the street horde goes from 30 to 150 by 10:00, and to 120 on the roof', ()
   const b = d.city.bounds; for (let i = 0; i < d.horde.cap; i++) if (d.horde.state[i] === ALIVE) assert.ok(d.horde.x[i] >= b.x0 && d.horde.x[i] <= b.x1);
 });
 
-test('the marker points to the area of the nearest unsearched place, then to the lift', () => {
+test('the marker points at the nearest unsearched place itself, sticks to it, then points to the lift', () => {
   const d = newDay(), m = marker(d), near = d.quest.hides.reduce((a, h) => (Math.hypot(h.x - d.hero.x, h.z - d.hero.z) < Math.hypot(a.x - d.hero.x, a.z - d.hero.z) ? h : a));
-  assert.ok(m.kind === 'search' && Math.abs(m.x - near.x) <= 15 && Math.abs(m.z - near.z) <= 15 && (m.x !== near.x || m.z !== near.z), 'not the exact spot');
-  assert.equal(m.close, false); moveTo(d, { x: near.x - 5, z: near.z }); assert.equal(marker(d).close, true);
+  assert.deepEqual(m, { kind: 'search', x: near.x, z: near.z });
+  // Halfway between two places, a step either way changes nothing
+  const [a, b] = [d.quest.hides[0], d.quest.hides[1]], at = k => moveTo(d, { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k });
+  at(0.3); run(d, STEP); assert.equal(marker(d).x, a.x);
+  for (const k of [0.49, 0.53, 0.49, 0.53]) { at(k); d.quest.goal = d.quest.hides.indexOf(a); assert.equal(marker(d).x, a.x, `at ${k}`); }
+  a.done = true; assert.notEqual(marker(d).x, a.x, 'a searched place is never pointed at');
   d.parts = 4; assert.deepEqual(marker(d), { kind: 'lift', ...DOWNTOWN.tower });
   goUp(d); assert.equal(marker(d), null);
 });

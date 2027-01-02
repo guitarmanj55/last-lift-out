@@ -271,7 +271,7 @@ export class CityView {
   }
 
   rain() {
-    const n = 420, pos = [], end = [];
+    const n = 260, pos = [], end = [];
     for (let i = 0; i < n; i++) { const p = [rand(0, 34), rand(0, 12), rand(0, 24)]; pos.push(...p, ...p); end.push(0, 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -280,10 +280,10 @@ export class CityView {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() } },
       vertexShader: `attribute float aEnd; uniform float uT; uniform vec3 uC; varying float vA;
-        void main(){ vec3 b = vec3(34.,12.,24.); vec3 p = position; p.y -= uT*17.; p.x += uT*1.6;
+        void main(){ vec3 b = vec3(34.,12.,24.); vec3 p = position; p.y -= uT*11.; p.x += uT*1.;
           vec3 o = vec3(uC.x-17., 0., uC.z-12.); p = mod(p - o, b) + o; p.y += aEnd*.55; p.x -= aEnd*.05; vA = aEnd;
           gl_Position = projectionMatrix * viewMatrix * vec4(p,1.); }`,
-      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(vec3(.55,.68,.85)*.24*vA, 1.); }',
+      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(vec3(.55,.68,.85)*.19*vA, 1.); }',
     });
     this.drops = new THREE.LineSegments(g, this.rainMat);
     this.drops.frustumCulled = false;

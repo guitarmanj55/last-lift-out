@@ -6,7 +6,7 @@ import { ALIVE, makeHorde, placeCarrier } from './horde.js';
 import { makeRng } from './rng.js';
 
 export const PARTS = 4, SEARCH_TIME = 2, CLOCK = 600, ROOF_TIME = 120, MAX_MEDKITS = 3;
-const PLACES = 4, NEAR = 2.1, GIANT_AT = 300, HEART = 25, HEART_CHANCE = 0.04, HEART_LASTS = 30, PICK_UP = 1.3, LIFT_NEAR = 2.2, AREA = 30;
+const PLACES = 4, NEAR = 2.1, GIANT_AT = 300, HEART = 25, HEART_CHANCE = 0.04, HEART_LASTS = 30, PICK_UP = 1.3, LIFT_NEAR = 2.2, STICK = 10;
 const ALARM_TIME = 8, ALARM_REACH = 40, SEARCH_REACH = 10, REMEMBER = 12;
 
 /** The day's search. Null in a city with nowhere to search. */
@@ -68,7 +68,16 @@ export function dropFrom(day, i) {
   else if (!stats.noHearts && day.rng.next() < HEART_CHANCE * stats.pickups) q.drops.push({ kind: 'heart', ...at });
 }
 
-/** Where to go next: { kind, x, z }. Names an area, not the exact spot; `close` once the spot itself is in sight. */
+/** The place to search next. Sticks to one until another is clearly nearer, so the pointer never flits between two. */
+function pickGoal({ quest: q, hero }) {
+  const away = h => Math.hypot(h.x - hero.x, h.z - hero.z);
+  let best = -1;
+  q.hides.forEach((h, i) => { if (!h.done && (best < 0 || away(h) < away(q.hides[best]))) best = i; });
+  const now = q.hides[q.goal];
+  return now && !now.done && away(now) < away(q.hides[best]) + STICK ? q.goal : best;
+}
+
+/** Where to go next: { kind, x, z }, the exact spot. */
 export function marker(day) {
   const { quest: q, hero } = day;
   if (!q || day.roof) return null;
@@ -76,8 +85,8 @@ export function marker(day) {
   if (day.parts >= PARTS) return { kind: 'lift', ...day.city.tower };
   const part = near(q.drops.filter(d => d.kind === 'part'));
   if (part) return { kind: 'part', x: part.x, z: part.z };
-  const h = near(q.hides.filter(o => !o.done));
-  return h && { kind: 'search', x: (Math.floor(h.x / AREA) + 0.5) * AREA, z: (Math.floor(h.z / AREA) + 0.5) * AREA, close: Math.hypot(h.x - hero.x, h.z - hero.z) < 13 };
+  const h = q.hides[pickGoal(day)];
+  return h ? { kind: 'search', x: h.x, z: h.z } : null;
 }
 
 /** Swaps the streets for the roof. */
@@ -111,7 +120,7 @@ export function stepQuest(day, dt) {
     q.clock -= dt;
     if (q.clock <= 0) { q.clock = 0; hero.hp = 0; day.phase = 'dead'; day.choices = []; day.offer = null; day.events.push({ type: 'bombed' }, { type: 'dead' }); return; }
     if (!q.giantCame && q.clock <= GIANT_AT) { q.giant = placeCarrier(day); q.giantCame = q.giant >= 0; if (q.giantCame) day.events.push({ type: 'giant' }); }
-    stepSearch(day, dt);
+    stepSearch(day, dt); q.goal = pickGoal(day);
     if (day.parts >= PARTS && Math.hypot(hero.x - day.city.tower.x, hero.z - day.city.tower.z) < LIFT_NEAR) { goUp(day); return; }
   }
   for (const a of q.alarms) { a.t -= dt; a.next -= dt; if (a.next <= 0) { a.next = 0.5; makeNoise(day, a.x, a.z, ALARM_REACH); day.events.push({ type: 'alarm', x: a.x, z: a.z }); } }

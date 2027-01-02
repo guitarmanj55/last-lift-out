@@ -19,21 +19,23 @@ const NAMES = { search: 'Search here', part: 'Lift part', lift: 'Tower lift' };
 /** Points to where to go next: at the place if it's on screen, otherwise at the screen's edge. */
 function drawMarker(day, view) {
   const m = marker(day), el = $('marker'), dx = m ? m.x - day.hero.x : 0, dz = m ? m.z - day.hero.z : 0;
-  // Once you can see the place, its glow takes over
-  el.hidden = !m || Boolean(m.close);
+  // While you search, the bar says so instead
+  el.hidden = !m || day.quest.searching >= 0;
   if (el.hidden) return;
   put(el.lastElementChild, NAMES[m.kind]);
   const w = innerWidth, h = innerHeight, L = 90, R = w - 90, T = 120, B = h - 46, at = view.screenOf(m.x, 2.6, m.z);
-  let x, y, a = Math.PI / 2;
-  if (at && dz < 9 && at.x > L && at.x < R && at.y > 70 && at.y < B) { ({ x, y } = at); }
+  // Clear of the bars, Pause and the gun along the top
+  const clear = at && (at.y > T || (at.y > 46 && at.x > 250 && at.x < R - 110 && Math.abs(at.x - w / 2) > 110));
+  let x, y, a = Math.PI / 2, side = false, top = false;
+  if (at && dz < 9 && at.x > L && at.x < R && clear && at.y < B) { ({ x, y } = at); }
   else {
-    const sx = dx, sy = dz * 0.8, cx = w / 2, cy = h * 0.55, k = Math.min(Math.abs(sx) < 0.01 ? 1e9 : ((sx > 0 ? R : L) - cx) / sx, Math.abs(sy) < 0.01 ? 1e9 : ((sy > 0 ? B : T) - cy) / sy);
-    x = cx + sx * k; y = cy + sy * k; a = Math.atan2(sy, sx);
+    const sx = dx, sy = dz * 0.8, me = view.screenOf(day.hero.x, 1, day.hero.z), cx = Math.max(L + 1, Math.min(R - 1, me?.x ?? w / 2)), cy = Math.max(T + 1, Math.min(B - 1, me?.y ?? h * 0.55)), k = Math.min(Math.abs(sx) < 0.01 ? 1e9 : ((sx > 0 ? R : L) - cx) / sx, Math.abs(sy) < 0.01 ? 1e9 : ((sy > 0 ? B : T) - cy) / sy);
+    x = cx + sx * k; y = cy + sy * k; a = Math.atan2(sy, sx); side = x <= L + 1 || x >= R - 1; top = !side && y <= T + 1;
   }
   el.firstElementChild.style.transform = `rotate(${a}rad)`;
-  // Words sit on the inner side, so they never leave the screen
-  el.style.flexDirection = x > w / 2 ? 'row-reverse' : 'row';
-  el.style.transform = `translate(${x}px, ${y}px) translate(${x > w / 2 ? '-100%' : '0'}, -50%)`;
+  // At the left and right edges the words sit on the inner side; along the top below the arrow, clear of messages; anywhere else above it, so they never swap sides as you pass
+  el.style.flexDirection = top ? 'column' : !side ? 'column-reverse' : x > w / 2 ? 'row-reverse' : 'row';
+  el.style.transform = `translate(${x}px, ${y}px) translate(${!side ? '-50%' : x > w / 2 ? '-100%' : '0'}, ${side ? '-50%' : top ? '-8px' : '-100%'})`;
 }
 
 function drawQuest(day, view) {

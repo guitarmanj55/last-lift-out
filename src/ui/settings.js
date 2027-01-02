@@ -1,6 +1,6 @@
 // Settings: switches that work at once, the backup code, and starting again (New game on the first screen asks here too).
 const $ = id => document.getElementById(id);
-const SWITCHES = [['sound', 'Sound'], ['shake', 'Screen shake'], ['blood', 'Blood'], ['shadows', 'Shadows'], ['swapSticks', 'Swap thumbs']];
+const SWITCHES = [['sound', 'Sound'], ['music', 'Music'], ['shake', 'Screen shake'], ['blood', 'Blood'], ['shadows', 'Shadows'], ['swapSticks', 'Swap thumbs']];
 
 /** Puts text on the clipboard. The first way needs a secure address; over home Wi-Fi only the second works. */
 async function copy(text) {
