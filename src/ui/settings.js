@@ -1,4 +1,6 @@
 // Settings: switches that work at once, the backup code, and starting again (New game on the first screen asks here too).
+import { FIRST_DECK } from '../data/cards.js';
+
 const $ = id => document.getElementById(id);
 const SWITCHES = [['sound', 'Sound'], ['music', 'Music'], ['shake', 'Screen shake'], ['blood', 'Blood'], ['shadows', 'Shadows'], ['swapSticks', 'Swap thumbs']];
 
@@ -62,7 +64,7 @@ export class Settings {
     const lost = [...some(n, 'gold'), ...some(cards.length, 'other'), ...(live ? ['the day in progress'] : [])];
     this.ask({
       title: 'Start a new game?', yes: 'New game', danger: true,
-      text: `You go back to day 1 with the pistol and the first 10 cards.${lost.length ? ` You lose ${lost.join(' and ').replace(/ and (?=.* and )/, ', ')}.` : ''} Your records and settings stay.`,
+      text: `You go back to day 1 with the pistol and the first ${FIRST_DECK.length} cards.${lost.length ? ` You lose ${lost.join(' and ').replace(/ and (?=.* and )/, ', ')}.` : ''} Your records and settings stay.`,
       go: () => { if (!this.save.newGame()) { $('askError').textContent = "Saving isn't working on this phone, so nothing was changed."; return; } this.close(); this.on.replaced(); },
     });
   }

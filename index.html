@@ -55,13 +55,17 @@
   </div>
 </div>
 <div class="over" id="paused" hidden><h1>Paused</h1><div class="row"><button type="button" class="go" id="carryOn">Carry on</button><button type="button" class="settingsBtn">Settings</button></div></div>
-<div class="sheet" id="dead" hidden>
-  <div class="panel">
-    <div class="plate lead"><h1 id="deadTitle"></h1><p class="score" id="nightScore"></p><p>points</p><p class="foot" id="deadText"></p></div>
-    <div class="plate dark" id="nightGold"></div>
-    <div class="plate dark" id="nightRecords"></div>
+<div id="dead" hidden>
+  <div class="door left">
+    <svg id="hand" viewBox="0 0 120 330" aria-hidden="true"><path d="M34 92c-6-20-12-40-14-58 0-10 12-11 15-1 4 15 7 30 11 44-1-22-2-44-1-64 1-11 15-11 16 0 1 20 1 42 2 63 3-19 6-38 10-54 3-10 16-7 15 3-2 20-6 40-9 60 5-10 10-20 16-28 6-8 17-1 13 8-8 20-14 38-18 56-5 21-16 30-31 30-16 0-26-9-30-26-6-10-14-19-22-26-7-7 1-18 10-13 6 4 12 9 17 14z"/><path d="M34 120h13c1 50-2 92 1 140 0 9-9 9-10 0-3-46-5-92-4-140zM54 128h15c2 62-2 110 0 176 0 10-11 10-12 0-2-60-4-114-3-176zM77 122h11c0 36-2 66-1 98 0 8-8 8-9 0-1-32-2-64-1-98z" opacity=".75"/></svg>
+    <h1 id="deadTitle"></h1><ul id="deadText"></ul>
   </div>
-  <div class="bottom"><p></p><button type="button" id="homeBtn">Home</button><button type="button" class="go" id="again"></button></div>
+  <div class="door right"><div class="report">
+    <div class="led"><b id="nightScore"></b><span id="nightBest"></span></div>
+    <div id="nightGold"></div>
+    <p id="nightNew"></p><p id="nightNext"></p>
+    <div class="row"><button type="button" id="homeBtn">Home</button><button type="button" class="go" id="again"></button></div>
+  </div></div>
 </div>
 <div class="sheet" id="choice" hidden>
   <div class="sheetTop"><h1 id="levelNo"></h1><p id="choiceHint"></p><button type="button" id="redraw"></button><button type="button" id="skip">Skip</button></div>

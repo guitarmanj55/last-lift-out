@@ -1,3 +1,9 @@
+/* One lettering for each kind of card. Open licences beside the files */
+@font-face { font-family: Stencil; src: url(fonts/stencil.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Speed; src: url(fonts/speed.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Round; src: url(fonts/round.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Curse; src: url(fonts/curse.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Slab; src: url(fonts/slab.woff2) format("woff2"); font-display: block; }
 :root {
   --bg: #05070c; --text: #f4efe2; --muted: #b9bec7; --surface: rgba(20, 26, 36, .88); --red: #e5484d; --blue: #6db3e8;
   /* Gold is only for things you keep forever; ordinary buttons use the pale colour */
@@ -57,14 +63,7 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .sheetTop { display: flex; align-items: center; gap: 10px; flex: none; }
 .sheetTop h1 { font-size: 24px; line-height: 1; } .sheetTop p { color: #d5d8dd; flex: 1; } .sheetTop button:first-of-type { margin-left: auto; }
 .sheetTop button:disabled { color: #7c838f; cursor: default; }
-.panel { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 16px; }
-.panel .plate { overflow: hidden; }
 .plate.dark:not(.gold) { background: #1a2230; color: var(--text); }
-.panel h2, .panel .head { font-size: 20px; line-height: 1.2; font-weight: 700; margin-bottom: 8px; }
-.panel ul { list-style: none; padding: 0; line-height: 1.6; } .panel li { font-weight: 500; }
-.lead h1 { font-size: 24px; line-height: 1.1; } .lead .score { font-size: 64px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.lead .score { margin-top: 4px; }
-.bottom { flex: none; display: flex; align-items: center; gap: 10px; } .bottom p { flex: 1; color: #d5d8dd; }
 
 /* The first screen: you are in the lift, and they are at the doors. --gap is how far each door stands open */
 #menu { --gap: 17vw; position: fixed; inset: 0; overflow: hidden; background: #0b1226 url(art/horde.jpg) center / auto 100% no-repeat; }
@@ -76,7 +75,7 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #menu[data-doors=away] { background: none; } #menu[data-doors=away] .door { transition: transform .42s cubic-bezier(.5, 0, .3, 1); transform: translateX(-102%); } #menu[data-doors=away] .door.right { transform: translateX(102%); }
 #menu:not([data-doors=ajar]) { pointer-events: none; }
 #menu.hit .door { animation: hit .36s ease-out; } @keyframes hit { 0%, 100% { translate: 0; } 15% { translate: 4px 1px; } 35% { translate: -3px 0; } 60% { translate: 2px -1px; } 80% { translate: -1px 0; } }
-.door.left h1, .door.left p { margin-left: calc(var(--gap) + var(--l) + 4px); max-width: 190px; } .door.left h1 { margin-top: clamp(10px, 8vh, 34px); line-height: 0; }
+#menu h1, #menu .door.left p { margin-left: calc(var(--gap) + var(--l) + 4px); max-width: 190px; } #menu h1 { margin-top: clamp(10px, 8vh, 34px); line-height: 0; }
 .door.left img { height: min(232px, 58vh); } .door.left p { margin-top: 10px; line-height: 1.3; white-space: pre-line; }
 #saveNote { font-weight: 700; } .door.left p:empty { display: none; }
 .keys { position: absolute; top: max(12px, 4vh); bottom: max(22px, env(safe-area-inset-bottom)); right: calc(var(--gap) + var(--r)); width: 200px; max-height: 360px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 12px; border-radius: 6px; background: #1d232c; border: 2px solid #0e1217;
@@ -86,15 +85,31 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .keys button i { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #98a3ae; background: #39434e; } .keys button:active i { background: #ff4a36; border-color: #ffb3a8; }
 .keys span { margin-left: auto; font-size: 16px; color: var(--muted); }
 .keys .go { flex: none; justify-content: center; min-height: 52px; background: var(--go); border-radius: 4px; font-size: 24px; font-weight: 700; }
+/* Night: the doors have shut on you */
+#dead { --gap: 0px; position: fixed; inset: 0; overflow: hidden; }
+#dead .door { transform: none; animation: shutL .3s cubic-bezier(.6, 0, 1, .7); } #dead .door.right { animation-name: shutR; } @keyframes shutL { from { transform: translateX(-100%); } } @keyframes shutR { from { transform: translateX(100%); } }
+#dead h1, #dead ul { position: absolute; left: calc(var(--l) + 6px); } #dead h1 { top: clamp(12px, 9vh, 38px); font: 800 60px/.95 Stencil, sans-serif; text-transform: uppercase; color: #c8271f; } #dead.out h1 { color: var(--text); font-size: 54px; }
+#dead ul { bottom: max(24px, env(safe-area-inset-bottom)); list-style: none; padding: 0; font-size: 18px; line-height: 1.5; text-shadow: 0 1px 3px rgba(5, 7, 12, .8); } #dead li b { font-weight: 700; } #dead em { margin-left: 6px; padding: 1px 8px; border-radius: 3px; background: #0a0305; color: #ff6a58; font-style: normal; font-size: 14px; font-weight: 700; white-space: nowrap; }
+#hand { position: absolute; right: 8px; top: 16%; height: 76%; fill: #8c1318; transform: rotate(-5deg); } #dead.out #hand { display: none; }
+.report { position: absolute; top: max(12px, 4vh); bottom: max(22px, env(safe-area-inset-bottom)); left: 28px; right: calc(var(--r) + 2px); max-height: 366px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 6px; background: #1d232c; border: 2px solid #0e1217; font-family: "Avenir Next Condensed", Bahnschrift, "Arial Narrow", "Avenir Next", sans-serif; font-stretch: condensed; font-size: 17px; line-height: 1.25; }
+.led { flex: none; display: grid; justify-items: center; padding: 6px 10px 8px; border-radius: 3px; background: #0a0305; color: #ff4a36; } .led b { font-size: clamp(40px, 15vh, 58px); line-height: 1; font-variant-numeric: tabular-nums; } .led span { font-weight: 600; }
+#nightGold { flex: none; display: grid; padding: 8px 12px; border-radius: 3px; background: #2a323d; } #nightGold.won { background: var(--gold); color: #2b1d00; font-size: 18px; }
+#nightNew:empty, #nightNext:empty { display: none; } #nightNext { color: var(--muted); }
+.report .row { margin-top: auto; } .report button { background: #39434e; border-radius: 4px; font-size: 20px; font-weight: 600; } .report .go { flex: 1; min-height: 52px; background: var(--go); font-size: 24px; font-weight: 700; }
 #recordList { flex: 1; min-height: 0; list-style: none; padding: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 16px; }
 #recordList b { font-size: 48px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: auto; } #recordList .missing b { font-size: 24px; letter-spacing: 0; }
 #plates { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 0; }
 .plate { display: flex; flex-direction: column; align-items: flex-start; text-align: left; border-radius: 8px; padding: 18px 20px; min-width: 0; background: #dfe3e6; color: #171c24; }
 #plates .plate { animation: rise .22s ease-out; }
-.plate.gold { background: var(--gold); color: #2b1d00; }
-.plate.burst { background: #2d6ea3; color: #fff; }
-.plate.cursed { background: #7c1f22; color: #ffe9e4; }
-.plate.weapon { background: #4b6b52; color: #fff; }
+/* A card looks like what it is about: a first aid tin, an ammunition crate, a running shoe, a book, and something you should leave alone */
+.plate.health { background: #eef3ef; color: #14532f; border-radius: 22px; } .plate.health .name { font-family: Round, sans-serif; font-weight: 400; }
+.plate.weapons { background: #4d5636; color: #f4f1df; border-radius: 2px; box-shadow: inset 0 0 0 4px #2c321d; } .plate.weapons .name { font-family: Stencil, sans-serif; font-weight: 800; font-size: 31px; line-height: .95; text-transform: uppercase; }
+.plate.move { background: #1b669f; color: #fff; border-radius: 4px 34px; } .plate.move .name { font-family: Speed, sans-serif; font-style: italic; font-weight: 800; font-size: 32px; line-height: .95; }
+.plate.skill { background: #d9c9a3; color: #3a2a14; border-radius: 3px 10px 10px 3px; box-shadow: inset 8px 0 #8a6a3c; } .plate.skill .name { font-family: Slab, serif; }
+.plate.cursed { background: #16090b; color: #ff9a8e; border-radius: 0; box-shadow: inset 0 0 0 3px #8e1519; } .plate.cursed .name { font-family: Curse, serif; font-weight: 400; font-size: 36px; line-height: .95; }
+/* Gold is a frame round any of them, and a gold foot */
+.plate.gold { box-shadow: none; border: 7px solid var(--gold); padding: 11px 13px 0; overflow: hidden; } .plate.gold .foot { align-self: stretch; margin: auto -13px 0; padding: 8px 14px 5px; background: var(--gold); color: #2b1d00; }
+.top { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .plate { position: relative; } .tag { position: absolute; top: 18px; right: 18px; padding: 2px 12px; border-radius: 6px; border: 2px solid currentColor; font-weight: 700; }
 .plate.missing { background: #1a2230; color: #98a1af; }
 .icon { width: 30px; height: 30px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -109,16 +124,19 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .plate.small { display: grid; grid-template: auto 1fr auto / auto 1fr; column-gap: 10px; padding: 10px 12px; }
 .small .icon { width: 22px; height: 22px; } .small .name { font-size: 16px; margin: 0; align-self: center; }
 .small .what { grid-column: 1 / 3; font-size: 13px; margin-top: 3px; } .small .foot { grid-column: 1 / 3; }
+.plate.gold.small { border-width: 4px; border-radius: 8px; padding: 6px 9px 0; } .plate.gold.small .foot { margin: 0 -9px; padding: 4px 9px 2px; } .plate.small .name { font-size: 17px; line-height: 1; }
+.health.tile span { font-family: Round, sans-serif; font-weight: 400; } .weapons.tile span { font-family: Stencil, sans-serif; font-weight: 800; font-size: 14px; text-transform: uppercase; } .move.tile span { font-family: Speed, sans-serif; font-style: italic; font-weight: 800; font-size: 14px; } .skill.tile span { font-family: Slab, serif; } .cursed.tile span { font-family: Curse, serif; font-weight: 400; font-size: 16px; }
+.plate.tile { box-shadow: none; } .plate.move.tile { border-radius: 2px 12px; } .plate.health.tile { border-radius: 10px; }
 .small .pips { margin: 0; gap: 5px; } .small .pips b { width: 12px; height: 12px; }
 #shelf.all { grid-template: repeat(5, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: 6px; } #shelf.all li { display: grid; min-height: 0; }
 .tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 5px 7px; border-radius: 6px; min-width: 0; text-align: left; font-size: 12px; font-weight: 700; line-height: 1.1; } .tile .icon { width: 17px; height: 17px; }
 .tile.plate { display: flex; } .tile[aria-pressed=true] { outline: 3px solid var(--text); }
 @keyframes rise { from { transform: translateY(18px); opacity: 0; } }
 @keyframes won { 0% { transform: scale(1); } 35% { transform: scale(1.05); } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .plate { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .plate, #dead .door { animation: none !important; } }
 
 #turn { z-index: 3; position: fixed; inset: 0; display: none; place-items: center; background: var(--bg); font-size: 22px; font-weight: 700; }
-@media (orientation: portrait) { #turn { display: grid; } .bottom, #menu { visibility: hidden; } }
+@media (orientation: portrait) { #turn { display: grid; } #dead, #menu { visibility: hidden; } }
 
 .settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
 .settings .plate { padding: 12px 20px; } .settings h2 { font-size: 20px; line-height: 1.2; margin-bottom: 6px; } .settings p { color: #d5d8dd; margin-bottom: 12px; } .settings .row button { background: #2c3749; }

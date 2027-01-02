@@ -18,8 +18,8 @@ const take = (d, id) => { d.phase = 'choice'; d.offer = [id]; d.choices = ['leve
 const type = id => cardById(id).type, isGun = id => type(id) === 'weapon' || BURST_GUNS.includes(id);
 const seeds = (n, fn) => { for (let seed = 1; seed <= n; seed++) fn(seed); };
 
-test('the first deck is 10 basic cards, and no guns', () => {
-  assert.equal(FIRST_DECK.length, 10);
+test('the first deck is 7 basic cards, and no guns', () => {
+  assert.equal(FIRST_DECK.length, 7);
   for (const id of FIRST_DECK) assert.ok(['gold', 'normal'].includes(type(id)) && !cardById(id).rare && !cardById(id).needs, id);
 });
 
@@ -48,7 +48,7 @@ test('a choice never has two gold cards, new ones included, and keeps the gold i
   seeds(300, seed => {
     const d = newDay({ seed, deck: FIRST_DECK });
     for (let i = 0; i < 20; i++) {
-      const due = d.goldDry >= 3, gold = makeOffer(d).filter(id => type(id) === 'gold').length;
+      const due = i === 2, gold = makeOffer(d).filter(id => type(id) === 'gold').length;
       assert.ok(gold <= 1 && (!due || gold === 1), `seed ${seed}`);
     }
   });
@@ -136,11 +136,9 @@ test('closing the app keeps your gun and new cards; a day from the time of crate
 test('once you know a gun, the first choice of a day always has one, redrawn or not', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const day = createDay({ seed, dayNo: 6, city: DOWNTOWN, deck: [...FIRST_DECK, 'shotgun', 'smg'] }), guns = offer => offer.filter(id => cardById(id).type === 'weapon').length;
-    day.goldDry = seed % 2 ? 3 : 0;
     const offer = makeOffer(day);
     assert.ok(guns(offer) >= 1, `seed ${seed}: ${offer}`);
     assert.equal(new Set(offer).size, 3);
-    if (seed % 2) assert.ok(offer.some(id => cardById(id).type === 'gold'), 'the promised gold is still there');
     assert.ok(guns(makeOffer(day, true)) >= 1, 'redrawing keeps the promise');
   }
 });

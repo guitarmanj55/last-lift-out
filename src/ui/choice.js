@@ -5,6 +5,7 @@ import { held, isNew, pickCard, redraw, redrawsLeft, skipCard } from '../rules/c
 import { iconFor } from './icons.js';
 
 const $ = id => document.getElementById(id);
+const KIND_NAMES = { health: 'Health', weapons: 'Weapon', move: 'Movement', skill: 'Skill', cursed: 'Cursed' };
 const GUARD_MS = 350, GOLD_HOLD_MS = 700;
 
 /** One lift button per level: lit if held, a dot on the one you would gain. */
@@ -15,12 +16,12 @@ export function pips(level, max, next = false) {
 
 export function lasts(card, level) {
   const of = Number.isFinite(card.max) && card.max > 1 ? `, level ${level} of ${card.max}` : '';
-  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun && shortName(card.gun)} card`, burst: '30 seconds', cursed: 'Today, cursed', weapon: 'Your gun for today' }[card.type];
+  return { gold: `Forever${of}`, normal: `Today${of}`, gun: `Today, ${card.gun && shortName(card.gun)} card`, burst: '30 seconds', cursed: 'Today', weapon: 'Your gun for today' }[card.type];
 }
 
 const plate = (day, id) => {
   const c = cardById(id), have = held(day, c);
-  return `<button type="button" class="plate ${c.type}" data-card="${id}">${isNew(day, id) ? '<span class="tag">New</span>' : ''}${iconFor(c)}<span class="name">${c.name}</span><span class="what">${c.text(have + 1)}</span><span class="foot">${pips(have, c.max, true)}${lasts(c, have + 1)}</span></button>`;
+  return `<button type="button" class="plate ${c.type} ${c.kind}" data-card="${id}">${isNew(day, id) ? '<span class="tag">New</span>' : ''}<span class="top">${iconFor(c)}${KIND_NAMES[c.kind]}</span><span class="name">${c.name}</span><span class="what">${c.text(have + 1)}</span><span class="foot">${pips(have, c.max, true)}${lasts(c, have + 1)}</span></button>`;
 };
 
 export class Choice {

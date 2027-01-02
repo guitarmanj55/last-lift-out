@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, cardById } from '../src/data/cards.js';
-import { makeOffer, pickCard, redraw, redrawsLeft, skipCard, statsFor, xpNeeded } from '../src/rules/cards.js';
+import { CARDS, cardById, FIRST_DECK } from '../src/data/cards.js';
+import { makeOffer, nextChoice, pickCard, redraw, redrawsLeft, skipCard, statsFor, xpNeeded } from '../src/rules/cards.js';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie } from '../src/rules/horde.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
@@ -31,40 +31,32 @@ test('55 cards: 12 gold, 18 normal, 4 guns, 15 gun upgrades, 3 burst, 3 cursed',
 
 test('gold levels total 45', () => assert.equal(Object.values(allGold).reduce((a, b) => a + b), 45));
 
-test('the first level-up of day 1 shows a gold card', () => {
-  for (let seed = 0; seed < 200; seed++) assert.equal(makeOffer(newDay({ seed, dayNo: 1 })).filter(isGold).length, 1);
+test('the third choice of a day always has one gold card, and others seldom do', () => {
+  let other = 0;
+  for (let seed = 0; seed < 300; seed++) {
+    const d = newDay({ seed, dayNo: 1 + seed % 9 });
+    for (let i = 1; i <= 8; i++) { const gold = makeOffer(d).filter(isGold).length; assert.ok(gold <= 1); if (i === 3) assert.equal(gold, 1, `seed ${seed}`); else other += gold; }
+  }
+  assert.ok(other / 2100 < 0.1, `${other / 2100}`);
 });
 
-test('never 4 level-ups in a row without gold, never 2 gold in one offer', () => {
-  for (let seed = 0; seed < 200; seed++) {
-    const d = newDay({ seed });
-    for (let i = 0, dry = 0; i < 30; i++) {
-      const gold = makeOffer(d).filter(isGold).length;
-      assert.ok(gold <= 1);
-      dry = gold ? 0 : dry + 1;
-      assert.ok(dry < 4);
-    }
+test('once you take a gold card there are no more that day, redrawn or not, until you escape', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const d = newDay({ seed, dayNo: 9, deck: FIRST_DECK }); grant(d, 'goodBoots');
+    for (let i = 0; i < 12; i++) for (const again of [false, true]) assert.equal(makeOffer(d, again).filter(isGold).length, 0);
+    d.choices = ['escape']; nextChoice(d); assert.ok(d.offer.length === 3 && d.offer.every(isGold));
   }
 });
 
-test('about 12% of free slots are gold', () => {
-  const d = newDay();
-  let rolls = 0, gold = 0;
-  while (rolls < 60000) {
-    d.goldDry = 0;
-    const at = makeOffer(d).findIndex(isGold);
-    rolls += at < 0 ? 3 : at + 1; gold += at < 0 ? 0 : 1;
+test('cards open up day by day, strong ones last, and every one can be found in the end', () => {
+  const seen = new Set();
+  for (let dayNo = 1; dayNo <= 9; dayNo++) for (let seed = 0; seed < 150; seed++) {
+    const d = newDay({ seed, dayNo, deck: [...FIRST_DECK, ...(dayNo > 1 ? ['smg', 'shotgun', 'revolver', 'rifle'].filter((_, i) => i < dayNo - 1) : [])], gun: ['pistol', 'smg', 'shotgun', 'revolver', 'rifle'][seed % 5] });
+    for (let i = 0; i < 6; i++) for (const id of makeOffer(d)) { if (d.deck.includes(id)) continue; assert.ok(cardById(id).opens <= dayNo, `${id} on day ${dayNo}`); seen.add(id); }
   }
-  assert.ok(gold / rolls > 0.105 && gold / rolls < 0.135, `${gold / rolls}`);
-});
-
-test('a redraw that shows gold counts as having seen gold; one that loses it still does too', () => {
-  const d = newDay();
-  d.goldDry = 3;
-  assert.equal(makeOffer(d).filter(isGold).length, 1);
-  d.phase = 'choice'; d.offer = ['hotLoads', 'padding', 'slowDrip'];
-  redraw(d);
-  assert.equal(d.goldDry, 0);
+  for (const c of CARDS) { assert.ok(c.opens >= 1 && c.opens <= 8 && c.kind, c.id); if (c.step > 1) assert.ok(c.opens >= CARDS.find(o => o.gun === c.gun && o.step === c.step - 1).opens, `${c.id} opens before the one it follows`); }
+  for (const id of ['hollowPoint', 'glassCannon', 'chainReaction', 'heavyGun']) assert.ok(cardById(id).opens >= 5, id);
+  for (const t of ['normal', 'burst', 'cursed', 'gold']) for (const c of CARDS.filter(o => o.type === t && !o.needs)) assert.ok(seen.has(c.id) || FIRST_DECK.includes(c.id), c.id);
 });
 
 test('no repeats in an offer; finished cards never appear', () => {

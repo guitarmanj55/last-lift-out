@@ -6,17 +6,19 @@ import { pips } from './choice.js';
 
 const $ = id => document.getElementById(id);
 const GOLD = CARDS.filter(c => c.type === 'gold'), REST = CARDS.filter(c => c.type !== 'gold');
-let gold = {}, deck = [], rest = false;
+let gold = {}, deck = [], dayNo = 1, rest = false;
+/** When a card still to find can first turn up. */
+const waits = c => (c.opens > dayNo ? `From day ${c.opens}` : 'Not found yet');
 
 const goldPlate = c => {
   const level = gold[c.id] ?? 0;
   return level
-    ? `<li class="plate gold small" data-gold="${c.id}">${iconFor(c)}<span class="name">${c.name}</span><span class="what">${c.text(level)}${c.text(level).startsWith('+') ? ' a level' : ''}</span><span class="foot" role="img" aria-label="Level ${level} of ${c.max}">${pips(level, c.max)}</span></li>`
-    : `<li class="plate missing small">${iconFor(c)}<span class="name">Not found yet</span></li>`;
+    ? `<li class="plate gold ${c.kind} small" data-gold="${c.id}">${iconFor(c)}<span class="name">${c.name}</span><span class="what">${c.text(level)}${c.text(level).startsWith('+') ? ' a level' : ''}</span><span class="foot" role="img" aria-label="Level ${level} of ${c.max}">${pips(level, c.max)}</span></li>`
+    : `<li class="plate missing small">${iconFor(c)}<span class="name">${waits(c)}</span></li>`;
 };
 const tile = c => (deck.includes(c.id)
-  ? `<li><button type="button" class="plate tile ${c.type}" data-tile="${c.id}" aria-pressed="false">${iconFor(c)}<span>${GUNS[c.id] ? shortName(c.id) : c.name}</span></button></li>`
-  : `<li class="plate missing tile" aria-label="Not found yet">${iconFor(c)}</li>`);
+  ? `<li><button type="button" class="plate tile ${c.type} ${c.kind}" data-tile="${c.id}" aria-pressed="false">${iconFor(c)}<span>${GUNS[c.id] ? shortName(c.id) : c.name}</span></button></li>`
+  : `<li class="plate missing tile" aria-label="${waits(c)}">${iconFor(c)}${c.opens > dayNo ? `<span>Day ${c.opens}</span>` : ''}</li>`);
 
 function draw() {
   const list = rest ? REST : GOLD, have = list.filter(c => (rest ? deck.includes(c.id) : gold[c.id])).length;
@@ -27,7 +29,7 @@ function draw() {
   $('shelf').innerHTML = list.map(rest ? tile : goldPlate).join('');
 }
 
-export function drawCollection(myGold, myDeck) { gold = myGold; deck = myDeck; rest = false; draw(); }
+export function drawCollection(myGold, myDeck, today) { gold = myGold; deck = myDeck; dayNo = today; rest = false; draw(); }
 export function turnShelf() { rest = !rest; draw(); }
 /** Shows what one card does, beside the title. */
 export function readTile(id) {

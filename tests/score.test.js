@@ -108,7 +108,7 @@ test('a restored choice shows the same 3 cards and the same redraws', () => {
   const d = newDay({ yesterday: YESTERDAY, gold: { secondLook: 1 } });
   kill(d, 'giant'); run(d, STEP); redraw(d);
   const back = viaText(d);
-  assert.deepEqual([back.phase, back.offer, back.choices, back.redrawsUsed, back.goldDry], ['choice', d.offer, d.choices, 1, d.goldDry]);
+  assert.deepEqual([back.phase, back.offer, back.choices, back.redrawsUsed, back.offers], ['choice', d.offer, d.choices, 1, d.offers]);
   redraw(d); redraw(back);
   assert.deepEqual(back.offer, d.offer, 'closing the app is not a free redraw');
 });

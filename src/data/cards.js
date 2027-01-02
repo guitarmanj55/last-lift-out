@@ -61,7 +61,27 @@ export const CARDS = [
 ];
 
 /** What a new player's level-ups are drawn from. Everything else is found along the way, and then stays. */
-export const FIRST_DECK = ['thickSkin', 'ironLungs', 'goodBoots', 'steadyHands', 'hotLoads', 'hairTrigger', 'padding', 'quickStep', 'slowDrip', 'nightSchool'];
+export const FIRST_DECK = ['thickSkin', 'goodBoots', 'hotLoads', 'hairTrigger', 'padding', 'quickStep', 'slowDrip'];
+
+/** The first day each other card can be found: simple ones early, strong ones late. Cards for later cities go on the end. */
+const OPENS = {
+  1: ['steadyHands', 'ironLungs', 'nightSchool', 'secondWind', 'heavyHitter', 'doubleTap'],
+  2: ['smg', 'shotgun', 'quickFingers', 'softSpot', 'scavenger'],
+  3: ['revolver', 'deepPockets', 'doorKicker', 'trickShot', 'fireRounds', 'ricochet', 'magnetHands'],
+  4: ['rifle', 'speedLoader', 'looseHips', 'softSteps', 'shockRounds', 'redMist', 'quickStudy'],
+  5: ['hollowPoint', 'fieldMedic', 'hotShells', 'oneBack', 'firstWord', 'bloodBank', 'loudMouth'],
+  6: ['autoShotgun', 'sparePart', 'oilTrail', 'twinPistols', 'secondLook', 'headStart'],
+  7: ['glassCannon', 'chainReaction', 'conductor', 'liveWire', 'bothBarrels', 'luckyBreak'],
+  8: ['heavyGun', 'lastStand', 'bigFinish', 'straightThrough'],
+};
+for (const c of CARDS) c.opens = Number(Object.keys(OPENS).find(d => OPENS[d].includes(c.id)) ?? 1);
+
+/** What a card is about, which decides how it looks. Anything not listed is a weapon card. */
+const KINDS = {
+  health: ['thickSkin', 'padding', 'slowDrip', 'fieldMedic', 'lastStand'], move: ['goodBoots', 'ironLungs', 'quickStep', 'secondWind', 'oilTrail'],
+  skill: ['quickStudy', 'nightSchool', 'magnetHands', 'scavenger', 'secondLook', 'headStart', 'luckyBreak', 'sparePart'],
+};
+for (const c of CARDS) c.kind = c.type === 'cursed' ? 'cursed' : Object.keys(KINDS).find(k => KINDS[k].includes(c.id)) ?? 'weapons';
 
 const byId = new Map(CARDS.map(c => [c.id, c]));
 export const cardById = id => byId.get(id);

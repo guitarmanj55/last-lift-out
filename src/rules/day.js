@@ -24,7 +24,7 @@ export function createDay({ seed, dayNo = 1, city: streets, gold = {}, deck = CA
     yesterday, oldBody: -1, // only to bring back the body, and one of its cards
     spawnBank: 0, events: [], tick: 0, grid: makeGrid(city), field: null,
     gold: { ...gold }, today: {}, bursts: {}, deck: [...new Set([...deck, ...Object.keys(gold)])], fresh: [], // fresh: new cards taken today
-    stood: false, level: 1, xp: 0, choices: [], offer: null, offers: 0, goldDry: 0, redrawsUsed: 0,
+    stood: false, level: 1, xp: 0, choices: [], offer: null, offers: 0, redrawsUsed: 0,
     hero: { x: city.start.x, z: city.start.z, px: city.start.x, pz: city.start.z, pAim: Math.PI / 2, vx: 0, vz: 0, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, winded: false, sprinting: false, aim: Math.PI / 2, cool: 0, quiet: 0 },
     gun: loaded(gun), shots: 0,
     oil: [], blasts: [],

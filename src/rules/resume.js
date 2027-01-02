@@ -7,9 +7,9 @@ import { ALIVE, placeCarrier, placeOldBody, spawnZombie } from './horde.js';
 import { toRoof } from './quest.js';
 import { makeRng } from './rng.js';
 
-const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'roof', 'escaped', 'stood', 'quest', 'gained', 'today', 'bursts', 'level', 'xp', 'choices', 'offer', 'offers', 'goldDry', 'redrawsUsed', 'gun', 'fresh'];
+const COPY = ['seed', 'dayNo', 't', 'phase', 'kills', 'points', 'parts', 'roof', 'escaped', 'stood', 'quest', 'gained', 'today', 'bursts', 'level', 'xp', 'choices', 'offer', 'offers', 'redrawsUsed', 'gun', 'fresh'];
 const HERO = ['x', 'z', 'aim', 'hp', 'stamina', 'winded'];
-const NUMBERS = ['seed', 'dayNo', 't', 'kills', 'points', 'parts', 'level', 'xp', 'offers', 'goldDry', 'redrawsUsed', 'rng'];
+const NUMBERS = ['seed', 'dayNo', 't', 'kills', 'points', 'parts', 'level', 'xp', 'offers', 'redrawsUsed', 'rng'];
 const AWAY = 14;
 const copyOf = (from, keys) => Object.fromEntries(keys.map(k => [k, structuredClone(from[k])]));
 

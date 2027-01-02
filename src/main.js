@@ -121,8 +121,8 @@ function endDay(bombed = false) {
   game.live = false;
   const { dayNo, gained } = game.day, result = dayResult(game.day), beaten = newRecords(save.data.city.downtown, result);
   save.endDay(result);
-  drawNight({ bombed, dayNo, result, gained, beaten, gold: save.data.gold, city: save.data.city.downtown });
-  const show = () => { game.setMode('dead'); nightAt = performance.now(); };
+  drawNight({ bombed, dayNo, result, gained, beaten, gold: save.data.gold, deck: save.deck, city: save.data.city.downtown });
+  const show = () => { game.setMode('dead'); nightAt = performance.now(); setTimeout(() => { if (game.mode === 'dead') sound.doors(); }, 180); };
   if (result.escaped) { show(); return; }
   game.mode = 'falling'; game.controls.release();
   setTimeout(() => { if (game.mode === 'falling') show(); }, 900);
@@ -171,7 +171,7 @@ $('play').onclick = () => { if (doors.moving) return; sound.start(); game.begin(
 $('again').onclick = () => { if (nightReady()) { sound.start(); game.begin(); } };
 $('homeBtn').onclick = () => { if (nightReady()) game.home(); };
 $('carryOn').onclick = () => { sound.start(); game.setMode('play'); };
-$('collectionBtn').onclick = () => { drawCollection(save.data.gold, save.deck); game.setMode('collection'); };
+$('collectionBtn').onclick = () => { drawCollection(save.data.gold, save.deck, save.data.dayNo); game.setMode('collection'); };
 $('recordsBtn').onclick = () => { drawRecords(save); game.setMode('records'); };
 $('recordsBack').onclick = () => game.setMode('menu');
 $('newGameBtn').onclick = () => settings.newGame(game.live);
@@ -191,6 +191,9 @@ window.addEventListener('pagehide', () => game.pause());
 portrait.addEventListener('change', () => { if (portrait.matches) game.pause(); });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+// Ready before the first card needs them
+for (const f of document.fonts) f.load().catch(() => {});
 
 async function openSpeed() {
   const { Debug } = await import('./debug.js');

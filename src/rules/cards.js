@@ -3,7 +3,8 @@ import { CARDS, cardById } from '../data/cards.js';
 import { BURST_GUNS } from '../data/guns.js';
 import { takeGun, tuneGuns } from './guns.js';
 
-const GOLD = 0.12, CURSED = 0.05, BURST = 0.1, RARE = 0.06, DRY_LIMIT = 3, REDRAWS = 3, BURST_SECONDS = 30;
+// Gold is rare: sure to be in the 3rd choice of a day, seldom in any other, and gone once you take one
+const GOLD = 0.02, GOLD_TURN = 3, CURSED = 0.05, BURST = 0.1, RARE = 0.06, REDRAWS = 3, BURST_SECONDS = 30;
 // How often a slot is a gun you know: more while you still hold the pistol. A new card comes in the 2nd choice of a day and every 3rd after
 const GUN = 0.12, NEXT_GUN = 0.04, NEW_FIRST = 2, NEW_EVERY = 3;
 const SHARES = ['stamina', 'speed', 'dmg', 'reload', 'xp', 'search', 'rate', 'knock', 'pickups']; // percentages on top of 1
@@ -57,9 +58,9 @@ function pools(day, taken) {
   return p;
 }
 
-/** One you have not found yet, or null. Day 1 never brings a gun; after that a gun comes first, until you know one. */
+/** One you have not found yet and that has opened by today, or null. Day 1 never brings a gun; after that a gun comes first, until you know one. */
 function newCard(day, goldAllowed) {
-  let from = CARDS.filter(c => isNew(day, c.id) && fits(day, c, []) && (goldAllowed || c.type !== 'gold'));
+  let from = CARDS.filter(c => isNew(day, c.id) && c.opens <= day.dayNo && fits(day, c, []) && (goldAllowed || c.type !== 'gold'));
   if (day.dayNo === 1) from = from.filter(c => c.type !== 'weapon' && !BURST_GUNS.includes(c.id));
   else if (!day.deck.some(id => cardById(id).type === 'weapon')) from = from.filter(c => c.type === 'weapon');
   return from.length ? day.rng.pick(from) : null;
@@ -82,13 +83,15 @@ function plainOffer(day, type) {
 }
 const offerFor = day => (day.choices[0] === 'escape' ? plainOffer(day, 'gold') : day.choices[0] === 'free' ? plainOffer(day, 'normal') : makeOffer(day));
 
-/** Draws 3 different cards. Only a first draw can be guaranteed gold, so redrawing can lose it. A new card is redrawn as another new one. */
+/** Draws 3 different cards. Only a first draw can be guaranteed gold, so redrawing can lose it. Once you take a gold card there are no more that day, until you escape. A new card is redrawn as another new one. */
 export function makeOffer(day, isRedraw = false) {
-  const { rng } = day, offer = [], sure = !isRedraw && (day.goldDry >= DRY_LIMIT || (day.dayNo === 1 && day.offers === 0)) ? rng.int(3) : -1;
-  let gold = sure >= 0 && pools(day, []).gold.length > 0;
-  const turn = day.offers + (isRedraw ? 0 : 1), fresh = turn % NEW_EVERY === NEW_FIRST ? newCard(day, !gold) : null;
+  const { rng } = day, offer = [], turn = day.offers + (isRedraw ? 0 : 1), had = day.gained.length > 0;
+  const sure = !isRedraw && !had && turn === GOLD_TURN && pools(day, []).gold.length ? rng.int(3) : -1;
+  // True once this choice can take no more gold
+  let gold = had || sure >= 0;
+  const fresh = turn % NEW_EVERY === NEW_FIRST ? newCard(day, !gold) : null;
   // Never in the slot promised to gold
-  const freshSlot = !fresh ? -1 : gold ? (sure + 1 + rng.int(2)) % 3 : rng.int(3);
+  const freshSlot = !fresh ? -1 : sure >= 0 ? (sure + 1 + rng.int(2)) % 3 : rng.int(3);
   if (fresh?.type === 'gold') gold = true;
   // The pistol is weak on purpose, so the first choice of a day always brings a gun you know
   const gunSlot = turn === 1 && day.gun.id === 'pistol' && pools(day, []).weapon.length ? (sure + 1 + rng.int(sure < 0 ? 3 : 2)) % 3 : -1;
@@ -100,8 +103,7 @@ export function makeOffer(day, isRedraw = false) {
     if (from === 'gold') gold = true;
     offer.push(rng.pick(p[from]).id);
   }
-  if (!isRedraw) { day.offers++; day.goldDry++; }
-  if (gold) day.goldDry = 0;
+  if (!isRedraw) day.offers++;
   return offer;
 }
 

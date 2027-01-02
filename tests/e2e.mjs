@@ -97,8 +97,8 @@ async function play(page, { check }) {
   await page.evaluate(() => { window.debug.day.hero.hp = 1; });
   await page.waitForSelector('#dead:not([hidden])', { timeout: 20000 });
   await shot(page, 'dead');
-  const night = await page.evaluate(() => { const { day, save } = window.debug, c = save.data.city.downtown; const text = (id) => document.getElementById(id).textContent; return { score: text('nightScore'), best: c.best.toLocaleString('en-GB'), line: text('deadText'), kills: day.kills, records: text('nightRecords') }; });
-  check('the night screen shows this day, and its records', night.score === night.best && night.line.endsWith(`, ${night.kills} ${night.kills === 1 ? 'kill' : 'kills'}`) && night.records.startsWith('New records'), JSON.stringify(night));
+  const night = await page.evaluate(() => { const { day, save } = window.debug, c = save.data.city.downtown; const text = (id) => document.getElementById(id).textContent; return { score: text('nightScore'), best: c.best.toLocaleString('en-GB'), line: text('deadText'), kills: day.kills, best2: text('nightBest') }; });
+  check('the night screen shows this day, and its records', night.score === night.best && night.line.includes(`${night.kills} ${night.kills === 1 ? 'kill' : 'kills'} New record`) && night.best2 === 'New best score', JSON.stringify(night));
   await page.waitForTimeout(450);
   await page.tap('#again');
   await page.waitForTimeout(200);
@@ -148,12 +148,12 @@ async function cards(page, { check }) {
   await page.waitForTimeout(200);
   check('a gun card puts that gun in your hands', (await page.textContent('#gunName')) === 'Shotgun' && (await page.textContent('#gunAmmo')) === '6');
   await page.goto(BASE);
-  check('the first screen counts your deck', (await page.textContent('#cardsFound')) === '11 of 55', await page.textContent('#cardsFound'));
+  check('the first screen counts your deck', (await page.textContent('#cardsFound')) === '8 of 55', await page.textContent('#cardsFound'));
   await page.tap('#collectionBtn');
   check('the gold card survives a sudden close', (await page.getAttribute('[data-gold=thickSkin] .foot', 'aria-label')) === `Level ${before + 1} of 5`);
   await shot(page, 'collection');
   await page.tap('#shelfTurn');
-  check('the other shelf holds 43 cards, 7 found', (await page.locator('#shelf li').count()) === 43 && (await page.locator('[data-tile]').count()) === 7);
+  check('the other shelf holds 43 cards, 6 found', (await page.locator('#shelf li').count()) === 43 && (await page.locator('[data-tile]').count()) === 6);
   await page.tap('[data-tile=shotgun]');
   check('tapping a found card reads it out', (await page.textContent('#found')) === 'Wide blast that throws bodies back');
   check('every small plate fits', await page.evaluate(() => [...document.querySelectorAll('#shelf .tile')].every((e) => { const b = e.getBoundingClientRect(); return b.bottom <= innerHeight && b.right <= innerWidth && b.height >= 44 && e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1; })));
@@ -260,9 +260,10 @@ async function getOut(page, { check }) {
   await page.reload(); await page.waitForFunction(() => window.debug?.day);
   check('closing during the celebration loses nothing', await page.evaluate(() => window.debug.mode === 'dead' && Object.values(window.debug.save.data.gold).reduce((a, b) => a + b, 0) === 1));
   await page.locator('#dead').waitFor({ timeout: 8000 });
-  check('the night says so and keeps the card', (await page.textContent('#deadTitle')) === `Escaped on day ${day}` && await page.evaluate(() => Object.keys(window.debug.save.data.gold).length === 1 && window.debug.save.data.city.downtown.escapedDay > 0));
-  const fits = await page.evaluate(() => [...document.querySelectorAll('#dead .plate')].every((e) => e.scrollHeight <= e.clientHeight + 1));
-  check('every night plate fits its words', fits);
+  check('the night says so and keeps the card', (await page.textContent('#deadTitle')) === `Escapedon day ${day}` && await page.evaluate(() => Object.keys(window.debug.save.data.gold).length === 1 && window.debug.save.data.city.downtown.escapedDay > 0));
+  const fits = await page.evaluate(() => { const e = document.querySelector('.report'); return e.scrollHeight <= e.clientHeight + 1; });
+  check('the night panel fits its words', fits);
+  await page.waitForTimeout(500); // the doors have shut
   await shot(page, 'night-escaped');
   await page.waitForTimeout(450);
   await page.tap('#again');
@@ -306,7 +307,7 @@ async function guns(page, { check }) {
   await touch('touchEnd', []);
   await page.evaluate(() => { const { day } = window.debug; day.fresh = ['rifle', 'thickSkin', 'chainReaction', 'heavyGun', 'straightThrough']; day.gained = ['thickSkin', 'goodBoots', 'ironLungs']; day.gold = {}; for (const id of day.gained) window.debug.save.addGold(id); day.hero.hp = 1; day.stats.leech = 0; day.target = 200; });
   await page.locator('#dead').waitFor({ timeout: 30000 });
-  check('the night lists the new cards, and they fit', (await page.textContent('#nightGold')).includes('New in your deck: Hunting Rifle, Chain Reaction, Heavy Machine Gun, Straight Through') && await page.evaluate(() => { const e = document.getElementById('nightGold'); return e.scrollHeight <= e.clientHeight + 1; }));
+  check('the night lists the new cards, and they fit', (await page.textContent('#nightNew')).includes('New in your deck: Hunting Rifle, Chain Reaction, Heavy Machine Gun, Straight Through') && await page.evaluate(() => { const e = document.querySelector('.report'); return e.scrollHeight <= e.clientHeight + 1; }));
   await shot(page, 'night-new');
   await page.waitForTimeout(450);
   // A full deck still fits on the shelf
@@ -428,7 +429,7 @@ async function lift(page, { check }) {
   await page.goto(`${BASE}?debug=1`); await page.waitForFunction(() => window.debug?.day);
   await page.evaluate(() => window.debug.debug.show(false));
   await page.tap('#newGameBtn'); await shot(page, 'new-game');
-  check('it says what you lose and keep', (await page.textContent('#askText')) === 'You go back to day 1 with the pistol and the first 10 cards. You lose 1 gold card, 1 other card and the day in progress. Your records and settings stay.', await page.textContent('#askText'));
+  check('it says what you lose and keep', (await page.textContent('#askText')) === 'You go back to day 1 with the pistol and the first 7 cards. You lose 1 gold card, 1 other card and the day in progress. Your records and settings stay.', await page.textContent('#askText'));
   await page.tap('#askNo');
   const before = await now();
   check('Cancel changes nothing', before.day === 2 && before.gold === 1 && before.kept && before.mode === 'menu', JSON.stringify(before));

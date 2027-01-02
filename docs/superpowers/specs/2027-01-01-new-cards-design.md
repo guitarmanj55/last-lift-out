@@ -2,6 +2,8 @@
 
 1 January 2027. Replaces the crates, found guns, gun unlocking and starting gun picker in sections 5 and 6 of `2026-12-31-last-lift-out-design.md`. Choices marked **(call)** were made while writing this, not by Oli.
 
+**Changed 2 January 2027 (Oli):** the first deck is 7 cards, the others open up between day 1 and day 8 with the strong ones last, and gold is rarer: one sure chance in the 3rd choice of a day, and none once you have taken one. This replaces rule 2 and the gold chances below.
+
 ## Why
 Even a bad day should leave you with something new to try tomorrow. Day 1 should feel bare, and later days should feel richer.
 
