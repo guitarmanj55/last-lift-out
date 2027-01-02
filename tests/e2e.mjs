@@ -59,8 +59,9 @@ async function play(page, { check }) {
   await touch('touchMove', [[150, 180, 1], [765, 278, 2]]);
   await page.waitForTimeout(300);
   // A full magazine, so a reload can't fall inside the count
-  const shotsBefore = await page.evaluate(() => { const { day } = window.debug; day.gun.ammo = 12; day.gun.reloading = 0; window.shots = 0; const push = day.events.push; day.events.push = function (...e) { window.shots += e.filter((x) => x.type === 'shot').length; return push.apply(this, e); }; return window.shots; });
-  await page.waitForTimeout(1500);
+  const shotsBefore = await page.evaluate(() => { const { day } = window.debug; day.gun.ammo = 12; day.gun.reloading = 0; window.shots = 0; const push = day.events.push; day.events.push = function (...e) { window.shots += e.filter((x) => x.type === 'shot').length; return push.apply(this, e); }; window.countTo = day.t + 1.5; return window.shots; });
+  // 1.5 seconds of the game's own time: without a graphics card it runs slower than the clock
+  await until(() => window.debug.day.t >= window.countTo);
   const fired = await page.evaluate(() => window.shots);
   check('the gun keeps firing when the left thumb strays past its ring', fired - shotsBefore >= 4, String(fired));
   await touch('touchEnd', []);
@@ -307,7 +308,8 @@ async function guns(page, { check }) {
   check('fire, oil and chains kill the crowd', await page.evaluate(() => window.debug.day.kills > 5), String(await page.evaluate(() => window.debug.day.kills)));
   await page.evaluate(() => { const { day } = window.debug; day.gun = { id: 'rifle', ammo: 1, reloading: 0 }; });
   await page.waitForFunction(() => window.debug.day.gun.reloading > 0, null, { timeout: 20000 });
-  await page.waitForFunction(() => window.debug.day.gun.ammo === 5, null, { timeout: 20000 });
+  // 5 in the magazine, or 4 if a slow frame already fired the next one (it had 1 before)
+  await page.waitForFunction(() => window.debug.day.gun.ammo >= 4, null, { timeout: 20000 });
   check('an empty gun reloads and is never lost', (await page.textContent('#gunName')) === 'Hunting Rifle');
   await page.evaluate(() => { const { day } = window.debug; day.bursts.heavyGun = 30; });
   await page.waitForTimeout(500);
