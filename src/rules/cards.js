@@ -5,8 +5,10 @@ import { takeGun, tuneGuns } from './guns.js';
 
 // Gold is rare: sure to be in the 3rd choice of a day, seldom in any other, and gone once you take one
 const GOLD = 0.02, GOLD_TURN = 3, CURSED = 0.05, BURST = 0.1, RARE = 0.06, REDRAWS = 3, BURST_SECONDS = 30;
-// How often a slot is a gun you know: more while you still hold the pistol. A new card comes in the 2nd choice of a day and every 3rd after
-const GUN = 0.12, NEXT_GUN = 0.04, NEW_FIRST = 2, NEW_EVERY = 3;
+// Guns open on day 5 (OPENS in data/cards.js). The chance that a choice has one grows by GUN_STEP a day up to GUN_MOST, and is never a promise
+const GUN_DAY = 5, GUN_STEP = 0.02, GUN_MOST = 0.3, SWAP = 1 / 3;
+// A new card comes in the 2nd choice of a day and every 3rd after
+const NEW_FIRST = 2, NEW_EVERY = 3;
 const SHARES = ['stamina', 'speed', 'dmg', 'reload', 'xp', 'search', 'rate', 'knock', 'pickups']; // percentages on top of 1
 const AMOUNTS = ['maxHp', 'redraws', 'rare', 'medkits', 'freeCards', 'lastStand', 'crit', 'pierce', 'heal', 'breath', 'fire', 'shock', 'bounce', 'oil', 'chain', 'conduct', 'leech', 'noHearts'];
 
@@ -51,24 +53,32 @@ function fits(day, c, taken) {
   return c.type !== 'gun' || (c.gun === day.gun.id && c.step === 1 + CARDS.filter(o => o.gun === c.gun && held(day, o)).length);
 }
 
-/** The cards you have found, by kind. */
+/** The chance that one choice has a gun in it. Much less once you hold one, so swaps stay rare. */
+export const gunChance = (dayNo, armed) => Math.min(GUN_MOST, GUN_STEP * Math.max(0, dayNo - GUN_DAY + 1)) * (armed ? SWAP : 1);
+
+/** The gun in this choice, found before or not, or null. This is the only way a gun is ever offered. */
+function luckyGun(day) {
+  if (day.rng.next() >= gunChance(day.dayNo, day.gun.id !== 'pistol')) return null;
+  const from = CARDS.filter(c => c.type === 'weapon' && c.opens <= day.dayNo && fits(day, c, []));
+  return from.length ? day.rng.pick(from) : null;
+}
+
+/** The cards you have found, by kind. Guns are left to luckyGun. */
 function pools(day, taken) {
-  const p = { gold: [], normal: [], rare: [], weapon: [], burst: [], cursed: [] };
-  for (const c of CARDS) if (!isNew(day, c.id) && fits(day, c, taken)) p[c.type === 'gun' ? 'normal' : c.rare ? 'rare' : c.type].push(c);
+  const p = { gold: [], normal: [], rare: [], burst: [], cursed: [] };
+  for (const c of CARDS) if (c.type !== 'weapon' && !isNew(day, c.id) && fits(day, c, taken)) p[c.type === 'gun' ? 'normal' : c.rare ? 'rare' : c.type].push(c);
   return p;
 }
 
-/** One you have not found yet and that has opened by today, or null. Day 1 never brings a gun; after that a gun comes first, until you know one. */
+/** One you have not found yet and that has opened by today, or null. Never a gun. */
 function newCard(day, goldAllowed) {
-  let from = CARDS.filter(c => isNew(day, c.id) && c.opens <= day.dayNo && fits(day, c, []) && (goldAllowed || c.type !== 'gold'));
-  if (day.dayNo === 1) from = from.filter(c => c.type !== 'weapon' && !BURST_GUNS.includes(c.id));
-  else if (!day.deck.some(id => cardById(id).type === 'weapon')) from = from.filter(c => c.type === 'weapon');
+  const from = CARDS.filter(c => c.type !== 'weapon' && isNew(day, c.id) && c.opens <= day.dayNo && fits(day, c, []) && (goldAllowed || c.type !== 'gold'));
   return from.length ? day.rng.pick(from) : null;
 }
 
 function rollType(day, goldAllowed) {
   let r = day.rng.next();
-  for (const [type, chance] of [['gold', GOLD], ['cursed', CURSED], ['burst', BURST], ['rare', RARE + day.stats.rare], ['weapon', day.gun.id === 'pistol' ? GUN : NEXT_GUN]]) {
+  for (const [type, chance] of [['gold', GOLD], ['cursed', CURSED], ['burst', BURST], ['rare', RARE + day.stats.rare]]) {
     if (r < chance) return type === 'gold' && !goldAllowed ? 'normal' : type;
     r -= chance;
   }
@@ -93,13 +103,13 @@ export function makeOffer(day, isRedraw = false) {
   // Never in the slot promised to gold
   const freshSlot = !fresh ? -1 : sure >= 0 ? (sure + 1 + rng.int(2)) % 3 : rng.int(3);
   if (fresh?.type === 'gold') gold = true;
-  // The pistol is weak on purpose, so the first choice of a day always brings a gun you know
-  const gunSlot = turn === 1 && day.gun.id === 'pistol' && pools(day, []).weapon.length ? (sure + 1 + rng.int(sure < 0 ? 3 : 2)) % 3 : -1;
+  const gun = luckyGun(day), gunSlot = gun ? rng.pick([0, 1, 2].filter(n => n !== sure && n !== freshSlot)) : -1;
   for (let slot = 0; slot < 3; slot++) {
     if (slot === freshSlot) { offer.push(fresh.id); continue; }
-    const p = pools(day, offer), want = slot === sure ? 'gold' : slot === gunSlot ? 'weapon' : rollType(day, !gold);
-    const from = [want, 'normal', 'burst', 'rare', 'weapon', 'cursed'].find(t => p[t].length);
-    if (!from) break;
+    if (slot === gunSlot) { offer.push(gun.id); continue; }
+    const p = pools(day, offer), want = slot === sure ? 'gold' : rollType(day, !gold);
+    const from = [want, 'normal', 'burst', 'rare', 'cursed'].find(t => p[t].length);
+    if (!from) continue;
     if (from === 'gold') gold = true;
     offer.push(rng.pick(p[from]).id);
   }

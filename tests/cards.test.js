@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS, cardById, FIRST_DECK } from '../src/data/cards.js';
-import { makeOffer, nextChoice, pickCard, redraw, redrawsLeft, skipCard, statsFor, xpNeeded } from '../src/rules/cards.js';
+import { gunChance, makeOffer, nextChoice, pickCard, redraw, redrawsLeft, skipCard, statsFor, xpNeeded } from '../src/rules/cards.js';
 import { createDay, stepDay, takeEvents, STEP } from '../src/rules/day.js';
 import { putZombie } from '../src/rules/horde.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
@@ -57,6 +57,45 @@ test('cards open up day by day, strong ones last, and every one can be found in 
   for (const c of CARDS) { assert.ok(c.opens >= 1 && c.opens <= 8 && c.kind, c.id); if (c.step > 1) assert.ok(c.opens >= CARDS.find(o => o.gun === c.gun && o.step === c.step - 1).opens, `${c.id} opens before the one it follows`); }
   for (const id of ['hollowPoint', 'glassCannon', 'chainReaction', 'heavyGun']) assert.ok(cardById(id).opens >= 5, id);
   for (const t of ['normal', 'burst', 'cursed', 'gold']) for (const c of CARDS.filter(o => o.type === t && !o.needs)) assert.ok(seen.has(c.id) || FIRST_DECK.includes(c.id), c.id);
+});
+
+const WEAPONS = CARDS.filter(c => c.type === 'weapon').map(c => c.id);
+/** The share of choices with a gun in them, over many days. Also checks there is never more than one. */
+function gunShare(over, { from = 1, again = false } = {}) {
+  let guns = 0, all = 0;
+  for (let seed = 0; seed < 400; seed++) {
+    const d = newDay({ seed, ...over });
+    for (let i = 1; i <= 8; i++) {
+      const n = makeOffer(d, again).filter(id => WEAPONS.includes(id)).length;
+      assert.ok(n <= 1, 'one gun at most'); if (i >= from) { guns += n; all++; }
+    }
+  }
+  return guns / all;
+}
+
+test('no gun turns up before day 5, found or not, redrawn or not, even with nothing else left', () => {
+  for (const dayNo of [1, 2, 3, 4]) for (const deck of [FIRST_DECK, [...FIRST_DECK, ...WEAPONS]]) for (const again of [false, true]) assert.equal(gunShare({ dayNo, deck }, { again }), 0, `day ${dayNo}`);
+  const d = newDay({ dayNo: 4 });
+  for (const c of CARDS) if (!['burst', 'weapon'].includes(c.type)) (c.type === 'gold' ? d.gold : d.today)[c.id] = c.max;
+  for (let i = 0; i < 100; i++) assert.ok(!makeOffer(d).some(id => WEAPONS.includes(id)));
+});
+
+test('from day 5 guns go from very rare to common, and none is ever promised', () => {
+  for (const deck of [FIRST_DECK, [...FIRST_DECK, ...WEAPONS]]) {
+    const share = [5, 8, 11, 14, 30].map(dayNo => gunShare({ dayNo, deck }));
+    share.forEach((s, i) => assert.ok(Math.abs(s - gunChance([5, 8, 11, 14, 30][i], false)) < 0.03, `${share}`));
+    assert.ok(share[0] > 0 && share[0] < 0.08 && share[3] < 0.5, `${share}`);
+  }
+  for (let n = 5; n < 30; n++) assert.ok(gunChance(n + 1, false) >= gunChance(n, false));
+  assert.ok(gunChance(14, true) < gunChance(14, false) / 2, 'swaps are rarer than a first gun');
+});
+
+test('all four guns open together on day 5, and no card for one opens sooner', () => {
+  for (const id of WEAPONS) assert.equal(cardById(id).opens, 5, id);
+  for (const c of CARDS) if (c.type === 'gun' && c.gun !== 'pistol') assert.ok(c.opens >= 5, c.id);
+  const seen = new Set();
+  for (let seed = 0; seed < 2000; seed++) for (const id of makeOffer(newDay({ seed, dayNo: 5, deck: FIRST_DECK }))) if (WEAPONS.includes(id)) seen.add(id);
+  assert.equal(seen.size, 4);
 });
 
 test('no repeats in an offer; finished cards never appear', () => {

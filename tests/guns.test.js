@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { CARDS, cardById, FIRST_DECK } from '../src/data/cards.js';
 import { DOWNTOWN } from '../src/data/downtown.js';
 import { ALL_GUNS, BURST_GUNS, GUNS } from '../src/data/guns.js';
-import { isNew, makeOffer, pickCard, redraw, refreshStats } from '../src/rules/cards.js';
+import { gunChance, isNew, makeOffer, pickCard, redraw, refreshStats } from '../src/rules/cards.js';
 import { createDay, stepDay, STEP, takeEvents } from '../src/rules/day.js';
 import { inHand, takeGun } from '../src/rules/guns.js';
 import { restoreDay, snapshotDay } from '../src/rules/resume.js';
@@ -34,14 +34,10 @@ test('day 1 never offers a gun, not even for 30 seconds', () => {
   seeds(300, seed => { const d = newDay({ seed, dayNo: 1, deck: FIRST_DECK }); for (let i = 0; i < 9; i++) assert.ok(!makeOffer(d).some(isGun)); });
 });
 
-test('from day 2 the new card is a gun, until you know one', () => {
-  const later = new Set();
-  seeds(200, seed => {
-    const d = newDay({ seed, deck: FIRST_DECK }); makeOffer(d);
-    assert.ok(makeOffer(d).some(id => type(id) === 'weapon'));
-    const e = newDay({ seed, deck: [...FIRST_DECK, 'smg'] }); makeOffer(e); later.add(type(makeOffer(e).find(id => isNew(e, id))));
-  });
-  assert.ok(later.size > 3, 'then anything');
+test('the new card is never a gun, whether you know one or not', () => {
+  const kinds = new Set();
+  seeds(300, seed => { const d = newDay({ seed, dayNo: 4, deck: FIRST_DECK }); makeOffer(d); kinds.add(type(makeOffer(d).find(id => isNew(d, id)))); });
+  assert.ok(kinds.size >= 4 && !kinds.has('weapon'), [...kinds].join());
 });
 
 test('a choice never has two gold cards, new ones included, and keeps the gold it promised', () => {
@@ -93,10 +89,10 @@ test('every day starts with the pistol, and a gun card replaces it, loaded', () 
   take(d, 'rifle'); assert.equal(inHand(d).id, 'rifle');
 });
 
-test('guns you know come up more while you hold the pistol', () => {
-  const share = gun => { const d = newDay({ gun }); let n = 0; for (let i = 0; i < 4000; i++) if (makeOffer(d).some(id => type(id) === 'weapon')) n++; return n / 4000; };
+test('guns come up more while you hold the pistol', () => {
+  const share = gun => { const d = newDay({ gun, dayNo: 20 }); let n = 0; for (let i = 0; i < 4000; i++) if (makeOffer(d).some(id => type(id) === 'weapon')) n++; return n / 4000; };
   const first = share('pistol'), next = share('smg');
-  assert.ok(first > 0.25 && first < 0.4 && next > 0.07 && next < 0.18, `${first} ${next}`);
+  assert.ok(Math.abs(first - gunChance(20, false)) < 0.03 && Math.abs(next - gunChance(20, true)) < 0.03 && next < first / 2, `${first} ${next}`);
 });
 
 test('no gun ever runs out', () => {
@@ -131,18 +127,4 @@ test('closing the app keeps your gun and new cards; a day from the time of crate
   const { gun, fresh, ...old } = snapshotDay(newDay({ city: DOWNTOWN })), crates = { ...old, startGun: 'pistol', gunIx: 1, crates: [], gunKills: { smg: 3 }, guns: [{ id: 'pistol', ammo: 9, reloading: 0 }, { id: 'smg', ammo: 30, spare: 12, reloading: 0 }] };
   assert.deepEqual(restoreDay(crates, given).gun, { id: 'smg', ammo: 30, reloading: 0 });
   assert.equal(restoreDay({ ...crates, guns: [] }, given), null);
-});
-
-test('once you know a gun, the first choice of a day always has one, redrawn or not', () => {
-  for (let seed = 1; seed <= 60; seed++) {
-    const day = createDay({ seed, dayNo: 6, city: DOWNTOWN, deck: [...FIRST_DECK, 'shotgun', 'smg'] }), guns = offer => offer.filter(id => cardById(id).type === 'weapon').length;
-    const offer = makeOffer(day);
-    assert.ok(guns(offer) >= 1, `seed ${seed}: ${offer}`);
-    assert.equal(new Set(offer).size, 3);
-    assert.ok(guns(makeOffer(day, true)) >= 1, 'redrawing keeps the promise');
-  }
-});
-
-test('no gun is promised on day 1, or to someone who knows none', () => {
-  for (let seed = 1; seed <= 30; seed++) assert.ok(makeOffer(createDay({ seed, dayNo: 1, city: DOWNTOWN, deck: [...FIRST_DECK] })).every(id => cardById(id).type !== 'weapon'));
 });

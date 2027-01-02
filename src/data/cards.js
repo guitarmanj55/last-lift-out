@@ -63,13 +63,13 @@ export const CARDS = [
 /** What a new player's level-ups are drawn from. Everything else is found along the way, and then stays. */
 export const FIRST_DECK = ['thickSkin', 'goodBoots', 'hotLoads', 'hairTrigger', 'padding', 'quickStep', 'slowDrip'];
 
-/** The first day each other card can be found: simple ones early, strong ones late. Cards for later cities go on the end. */
+/** The first day each other card can be found: simple ones early, strong ones late, and all four guns at once on day 5. Cards for later cities go on the end. */
 const OPENS = {
   1: ['steadyHands', 'ironLungs', 'nightSchool', 'secondWind', 'heavyHitter', 'doubleTap'],
-  2: ['smg', 'shotgun', 'quickFingers', 'softSpot', 'scavenger'],
-  3: ['revolver', 'deepPockets', 'doorKicker', 'trickShot', 'fireRounds', 'ricochet', 'magnetHands'],
-  4: ['rifle', 'speedLoader', 'looseHips', 'softSteps', 'shockRounds', 'redMist', 'quickStudy'],
-  5: ['hollowPoint', 'fieldMedic', 'hotShells', 'oneBack', 'firstWord', 'bloodBank', 'loudMouth'],
+  2: ['quickFingers', 'softSpot', 'scavenger'],
+  3: ['trickShot', 'fireRounds', 'ricochet', 'magnetHands'],
+  4: ['shockRounds', 'redMist', 'quickStudy'],
+  5: ['smg', 'shotgun', 'revolver', 'rifle', 'deepPockets', 'doorKicker', 'speedLoader', 'looseHips', 'softSteps', 'hollowPoint', 'fieldMedic', 'hotShells', 'oneBack', 'firstWord', 'bloodBank', 'loudMouth'],
   6: ['autoShotgun', 'sparePart', 'oilTrail', 'twinPistols', 'secondLook', 'headStart'],
   7: ['glassCannon', 'chainReaction', 'conductor', 'liveWire', 'bothBarrels', 'luckyBreak'],
   8: ['heavyGun', 'lastStand', 'bigFinish', 'straightThrough'],

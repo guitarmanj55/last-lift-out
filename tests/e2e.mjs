@@ -49,7 +49,10 @@ async function play(page, { check }) {
   await touch('touchStart', [[150, 280, 1]]);
   await touch('touchStart', [[150, 280, 1], [720, 280, 2]]);
   await touch('touchMove', [[190, 285, 1], [765, 278, 2]]);
+  // Waits for the thing itself, not a fixed time: a busy laptop runs the game slower than the clock
+  const until = (fn) => page.waitForFunction(fn, null, { timeout: 12000 }).catch(() => {});
   await page.waitForTimeout(2500);
+  await until(() => window.debug.day.kills > 0 && window.debug.day.hero.x > -67);
   await shot(page, 'play');
   let s = await state();
   check('both thumbs: the hero moved and killed', s.x > -67 && s.kills > 0, JSON.stringify(s));
@@ -64,7 +67,7 @@ async function play(page, { check }) {
 
   await touch('touchStart', [[150, 280, 3]]);
   await touch('touchMove', [[85, 280, 3]]);
-  await page.waitForTimeout(700);
+  await until(() => window.debug.day.hero.stamina < 95);
   s = await state();
   check('pushing past the ring sprints', s.stamina < 95, JSON.stringify(s));
 
@@ -297,8 +300,8 @@ async function guns(page, { check }) {
   await shot(page, 'effects-later');
   check('fire, oil and chains kill the crowd', await page.evaluate(() => window.debug.day.kills > 5), String(await page.evaluate(() => window.debug.day.kills)));
   await page.evaluate(() => { const { day } = window.debug; day.gun = { id: 'rifle', ammo: 1, reloading: 0 }; });
-  await page.waitForFunction(() => window.debug.day.gun.reloading > 0, null, { timeout: 5000 });
-  await page.waitForFunction(() => window.debug.day.gun.ammo === 5, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.debug.day.gun.reloading > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.debug.day.gun.ammo === 5, null, { timeout: 20000 });
   check('an empty gun reloads and is never lost', (await page.textContent('#gunName')) === 'Hunting Rifle');
   await page.evaluate(() => { const { day } = window.debug; day.bursts.heavyGun = 30; });
   await page.waitForTimeout(500);

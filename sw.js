@@ -3,7 +3,7 @@
    any signal. Those files change only as a whole set, in install: bump CACHE on every release or
    nobody gets the change. Only ever delete this app's own caches ("last-lift-out-"): GitHub Pages
    shares one origin between all of Oli's apps. */
-var CACHE = "last-lift-out-v16";
+var CACHE = "last-lift-out-v17";
 var SHELL = [
   "./",
   "index.html",

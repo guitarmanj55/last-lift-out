@@ -4,6 +4,8 @@
 
 **Changed 2 January 2027 (Oli):** the first deck is 7 cards, the others open up between day 1 and day 8 with the strong ones last, and gold is rarer: one sure chance in the 3rd choice of a day, and none once you have taken one. This replaces rule 2 and the gold chances below.
 
+**Changed again 2 January 2027 (Oli), to make the game harder:** guns are luck. None on days 1 to 4; all four open together on day 5. From then each choice has a small chance of one gun, found before or not: 2% on day 5, 2 points more each day, 30% at most, and a third of that while you already hold a gun. No gun is ever promised, so a day can pass with only the pistol. Oli wants the first escape around day 15 to 20. This replaces the gun parts of rules 5, 8 and 12. Considered and turned down: a tiny chance from day 1 with a gun certain from day 5 (gentler, and the promises were what made it easy).
+
 ## Why
 Even a bad day should leave you with something new to try tomorrow. Day 1 should feel bare, and later days should feel richer.
 
