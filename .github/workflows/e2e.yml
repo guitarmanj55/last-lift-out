@@ -13,4 +13,4 @@ jobs:
   e2e:
     uses: guitarmanj55/e2e-kit/.github/workflows/e2e.yml@main
     with:
-      parts: controls cards days escape guns settings lift
+      parts: screens controls cards days escape guns settings lift

@@ -2,8 +2,8 @@
 import { runPhoneCheck } from '../../e2e-kit/run.mjs';
 import { fileURLToPath } from 'node:url';
 
-// Seven parts that can run side by side: `node tests/e2e.mjs controls`, `cards`, `days`, `escape`, `guns`, `settings` or `lift`. No name runs all, one after the other
-const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154, settings: 9156, lift: 9157 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
+// Eight parts: `node tests/e2e.mjs screens`, `controls`, `cards`, `days`, `escape`, `guns`, `settings` or `lift`. No name runs all, one after the other
+const PART = process.argv[2], PORT = { controls: 9155, cards: 9151, days: 9152, escape: 9153, guns: 9154, settings: 9156, lift: 9157, screens: 9158 }[PART] ?? 9150, BASE = `http://127.0.0.1:${PORT}/`;
 
 async function shell(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
@@ -473,10 +473,11 @@ const start = async (page) => { await page.click('#play'); await page.locator('#
 
 await runPhoneCheck({
   name: 'last-lift-out',
+  draws3d: true,
   appDir: fileURLToPath(new URL('..', import.meta.url)),
   port: PORT,
   orientations: ['landscape'], // upright it only asks you to turn the phone
-  screens: [
+  screens: PART && PART !== 'screens' ? [] : [
     { name: 'menu', open: async () => {} },
     { name: 'records', open: async (page) => { await page.click('#recordsBtn'); }, overlay: '#records' },
     { name: 'new game', path: '/?debug=1', overlay: '#ask', open: async (page) => { await page.evaluate(() => { const g = window.debug; g.save.addGold('thickSkin'); g.home(); }); await page.click('#newGameBtn'); } },

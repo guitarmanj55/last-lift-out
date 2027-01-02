@@ -20,7 +20,7 @@ Design: `docs/superpowers/specs/2026-12-31-last-lift-out-design.md`. Build plan:
 ## Commands (use the Bash tool)
 - On the laptop, run unit tests and only the relevant browser check, one browser at a time. Leave the full browser suite to CI, and check it passed before calling a release done.
 - `npm run dev` (port 8150, this computer only), `npm run phone` (also the home Wi-Fi)
-- `npm test` (rules), `npm run e2e` (touch play and offline, port 9150; in seven parts, one at a time here because this laptop runs short of memory: `node tests/e2e.mjs controls`, `cards`, `days`, `escape`, `guns`, `settings` and `lift`, on 9151 to 9157 (9150 is for a full run; other sessions' tests sometimes hold it); screenshots in `../e2e-kit/out/last-lift-out/`)
+- `npm test` (rules), `npm run e2e` (touch play and offline, port 9150; in eight parts, one at a time here because this laptop runs short of memory: `node tests/e2e.mjs screens`, `controls`, `cards`, `days`, `escape`, `guns`, `settings` and `lift`, on 9151 to 9158 (9150 is for a full run; other sessions' tests sometimes hold it); screenshots in `../e2e-kit/out/last-lift-out/`)
 - `prototype/` is the first street test, kept on this computer only (git-ignored) as the yardstick for how aiming should feel
 - `node scripts/bot.mjs --days 300 --habit mixed` (or `gold`, `today`): balance. Results from fewer than about 20 lives move by 3 days or more, so don't tune on them
 - `?debug=1`: speed test at 150/200/300 zombies, speed over time, quality switch, `window.debug`
