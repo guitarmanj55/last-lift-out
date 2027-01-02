@@ -1,6 +1,6 @@
 import { cardById } from '../data/cards.js';
 import { xpNeeded } from '../rules/cards.js';
-import { marker, PARTS, SEARCH_TIME } from '../rules/quest.js';
+import { marker, PARTS, working } from '../rules/quest.js';
 import { GUNS } from '../data/guns.js';
 import { inHand } from '../rules/guns.js';
 
@@ -15,12 +15,12 @@ export function showNote(text) {
   clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), 2600);
 }
 
-const NAMES = { search: 'Search here', part: 'Lift part', lift: 'Tower lift' };
+const NAMES = { search: 'Search here', part: 'Lift part', van: 'Engineer’s van', lift: 'Tower lift' };
 /** Points to where to go next: at the place if it's on screen, otherwise at the screen's edge. */
 function drawMarker(day, view) {
   const m = marker(day), el = $('marker'), dx = m ? m.x - day.hero.x : 0, dz = m ? m.z - day.hero.z : 0;
   // While you search, the bar says so instead
-  el.hidden = !m || day.quest.searching >= 0;
+  el.hidden = !m || Boolean(working(day));
   if (el.hidden) return;
   put(el.lastElementChild, NAMES[m.kind]);
   const w = innerWidth, h = innerHeight, L = 90, R = w - 90, T = 120, B = h - 46, at = view.screenOf(m.x, 2.6, m.z);
@@ -48,8 +48,9 @@ function drawQuest(day, view) {
   $('healBtn').hidden = q.medkits === 0;
   put($('healBtn'), `Medkit ${q.medkits}`);
   drawMarker(day, view);
-  $('searching').hidden = q.searching < 0;
-  if (q.searching >= 0) { const at = view.screenOf(hero.x, 2.5, hero.z) ?? { x: innerWidth / 2, y: innerHeight / 2 }; $('searching').style.transform = `translate(${at.x}px, ${at.y - 34}px)`; $('searching').querySelector('i').style.transform = `scaleX(${q.search / SEARCH_TIME})`; }
+  const job = working(day);
+  $('searching').hidden = !job;
+  if (job) { put($('searching').firstElementChild, job.kind === 'van' ? 'Breaking in' : 'Searching'); const at = view.screenOf(hero.x, 2.5, hero.z) ?? { x: innerWidth / 2, y: innerHeight / 2 }; $('searching').style.transform = `translate(${at.x}px, ${at.y - 34}px)`; $('searching').querySelector('i').style.transform = `scaleX(${job.share})`; }
 }
 
 export function drawHud(day, view) {

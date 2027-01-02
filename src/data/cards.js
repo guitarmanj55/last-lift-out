@@ -8,7 +8,7 @@ const rare = { rare: true }, ALWAYS = Infinity;
 
 export const CARDS = [
   gold('thickSkin', 'Thick Skin', 5, '+6 maximum health', l => ({ maxHp: 6 * l })),
-  gold('ironLungs', 'Iron Lungs', 5, '+6% stamina', l => ({ stamina: 0.06 * l })),
+  gold('ironLungs', 'Deep Breaths', 5, '+6% stamina', l => ({ stamina: 0.06 * l })),
   gold('goodBoots', 'Good Boots', 5, '+2% movement speed', l => ({ speed: 0.02 * l })),
   gold('steadyHands', 'Steady Hands', 5, '+4% damage', l => ({ dmg: 0.04 * l })),
   gold('quickFingers', 'Quick Fingers', 5, '+5% reload speed', l => ({ reload: 0.05 * l })),
@@ -16,7 +16,7 @@ export const CARDS = [
   gold('magnetHands', 'Magnet Hands', 3, 'Search for parts 8% faster', l => ({ search: 0.08 * l })),
   gold('secondLook', 'Second Look', 3, '+1 redraw every day', l => ({ redraws: l })),
   gold('luckyBreak', 'Lucky Break', 3, 'Rare cards appear more often', l => ({ rare: 0.02 * l })),
-  gold('fieldMedic', 'Field Medic', 2, 'Start each day with +1 medkit', l => ({ medkits: l })),
+  gold('fieldMedic', 'First Aider', 2, 'Start each day with +1 medkit', l => ({ medkits: l })),
   gold('headStart', 'Head Start', 2, 'Start each day with a free normal card', l => ({ freeCards: l })),
   gold('lastStand', 'Last Stand', 2, l => `Survive one killing blow a day, with ${l > 1 ? 60 : 30} health`, l => ({ lastStand: 30 * l })),
 

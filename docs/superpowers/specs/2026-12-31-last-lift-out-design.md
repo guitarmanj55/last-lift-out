@@ -48,13 +48,13 @@ The clock pauses while you choose a card. If the 10 minutes run out before you r
 - The city has 10 possible hiding places. Each day, 4 of them hold a part.
 - A marker at the edge of the screen points to the nearest unsearched area, but not to the exact spot.
 - Searching takes 2 seconds of standing close, and makes noise.
-- A giant appears at 5:00 carrying a fifth part, so you can skip one hiding place if you win that fight.
+- A lift engineer's van is one of the day's wrecks. With 5:00 left its beacon lights: 10 seconds beside it gives a fifth part, so you can skip one hiding place, but its alarm calls everyone within 40 metres while you work. (Changed 2027-01-02; before, a giant carried this part)
 - Parts are lost when you die.
 
 ### The city
 Downtown's streets are the same every day, so you learn them. Parts, weapon crates, wrecks, barricades and barrels move each day. **(call: this replaces the earlier idea of reshuffling the streets, because learning the map is part of getting further)**
 
-Downtown is about 160 × 120 metres, built from hand-placed blocks: neon high street, car park, petrol station, basketball court, market alleys and the lift tower. You always start at the opposite side from the tower.
+Downtown is about 160 × 120 metres, built from hand-placed blocks: neon high street, car park, petrol station, drained lido, market alleys and the lift tower. You always start at the opposite side from the tower.
 
 ## 4. Score and records
 
@@ -105,7 +105,7 @@ Each type also has its own icon and wording, so colour is never the only clue.
 | Card | Each level | Levels |
 |---|---|---|
 | Thick Skin | +6 maximum health | 5 |
-| Iron Lungs | +6% stamina | 5 |
+| Deep Breaths | +6% stamina | 5 |
 | Good Boots | +2% movement speed | 5 |
 | Steady Hands | +4% damage | 5 |
 | Quick Fingers | +5% reload speed | 5 |
@@ -113,7 +113,7 @@ Each type also has its own icon and wording, so colour is never the only clue.
 | Magnet Hands | Search parts 8% faster | 3 |
 | Second Look | +1 redraw a day | 3 |
 | Lucky Break | Rare cards appear more often | 3 |
-| Field Medic | Start with +1 medkit | 2 |
+| First Aider | Start with +1 medkit | 2 |
 | Head Start | Start the day with +1 free normal card choice | 2 |
 | Last Stand | Survive one killing blow a day, with 30 health, then 60 | 2 |
 
@@ -205,7 +205,7 @@ This makes 15 gun cards. Release 1 therefore has **51 cards**: 12 gold, 18 norma
 |---|---|
 | Walker | Slow, dangerous in numbers |
 | Runner | Fast and weak, breaks your aim |
-| Giant | Very tough, hits hard, carries a part |
+| Giant | Very tough, hits hard |
 
 The horde grows from about 30 on the streets to 150 by minute 10. On the roof it grows from 40 to 120 (balance pass, 1 January 2027; it was 40 and 200). Zombies never appear in view, except from alleys and doors.
 

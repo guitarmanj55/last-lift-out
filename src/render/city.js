@@ -95,8 +95,10 @@ export class CityView {
     // Six places you learn by their floor
     const lot = (x0, x1, z0, z1, c) => paint2.quad(x0, x1, z0, z1, c, 0.006);
     lot(-80, -59, -0.9, 21, 0x24272c); for (const z of [1.5, 15.5]) for (let x = -78; x < -60; x += 3.2) paint2.quad(x, x + 0.14, z, z + 5, 0x9aa0a8, 0.009); // car park
-    lot(-45, -15, 1, 20, 0x1f4a44); paint2.frame(-43.5, -16.5, 2.5, 18.5, 0.14, 0xb9c4c0, 0.009); paint2.quad(-30.07, -29.93, 2.5, 18.5, 0xb9c4c0, 0.009); // court
-    for (const s of [-1, 1]) { paint2.quad(-30 + s * 13.5 - (s > 0 ? 5 : 0), -30 + s * 13.5 + (s > 0 ? 0 : 5), 8, 13, 0x7c3a2c, 0.0085); }
+    // The lido, drained: pale paving, a tiled basin that darkens to the deep end, and lanes
+    lot(-45, -15, 1, 20, 0x5d6664); paint2.frame(-42.4, -19.6, 3.6, 17.4, 0.5, 0xc4cbc6, 0.009);
+    for (let i = 0; i < 6; i++) paint2.quad(-41.9 + i * 3.633, -38.267 + i * 3.633, 4.1, 16.9, [0x1d4a5e, 0x235568, 0x2a6173, 0x316d7e, 0x387988, 0x408592][i], 0.0085);
+    for (let n = 0; n < 5; n++) { const z = 5.7 + n * 2.4; paint2.quad(-40, -21.6, z - 0.13, z + 0.13, 0x12303d, 0.0095).quad(-40.1, -39.9, z - 0.6, z + 0.6, 0x12303d, 0.0095).quad(-21.7, -21.5, z - 0.6, z + 0.6, 0x12303d, 0.0095); }
     lot(-1, 38, 46, 60, 0x34373c); for (const x of [10, 18, 26]) paint2.frame(x - 2.4, x + 2.4, 48.4, 53.6, 0.16, 0xa8553a, 0.009); // fuel
     lot(-1, 38, -2, 22, 0x3a3230); // market
     lot(-80, -59, -27, -16.8, 0x2f2820); // yard
@@ -182,17 +184,37 @@ export class CityView {
     to.add(m);
   }
 
+  /** The lift engineer's: white and boxy, with an orange stripe, a ladder on top and a beacon that lights when it opens. */
+  addVan({ x, z, turn }, to) {
+    const b = new Builder();
+    b.box(3, 1.65, 1.9, -0.65, 1.2, 0, 0xcfd3cf).box(1.15, 0.85, 1.85, 1.42, 0.8, 0, 0xcfd3cf).box(0.95, 0.75, 1.7, 1.2, 1.55, 0, 0x11161c, { top: 0.8 });
+    b.box(3.04, 0.3, 1.94, -0.65, 1, 0, 0xd9762b).box(0.05, 1.3, 0.05, -2.17, 1.2, 0, 0x3a3f44).box(0.08, 0.2, 1.7, -2.17, 0.5, 0, 0x7a1010).box(0.08, 0.18, 1.6, 2, 0.75, 0, 0xc9c6b0);
+    for (const s of [-0.28, 0.28]) b.box(2.8, 0.08, 0.08, -0.65, 2.16, s, 0x9aa1a6);
+    for (let i = 0; i < 7; i++) b.box(0.07, 0.07, 0.56, -1.85 + i * 0.4, 2.16, 0, 0x9aa1a6);
+    b.box(0.3, 0.22, 0.3, 0.55, 2.13, 0.68, 0xe08a1e);
+    for (const sx of [-1.35, 1.35]) for (const sz of [-0.88, 0.88]) b.box(0.7, 0.7, 0.26, sx, 0.35, sz, 0x0c0c0e);
+    const m = new THREE.Mesh(b.build(), flatMat());
+    m.position.set(x, 0, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true;
+    to.add(m);
+  }
+
   props() {
     const { parked, walls, stalls, pumps, buses, lamps, trees, hides } = this.city, b = new Builder(), lit = new Builder();
     for (const c of parked) this.addCar(c);
     for (const r of walls) {
       const w = r.x1 - r.x0, d = r.z1 - r.z0, x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2, long = Math.max(w, d), flat = w > d;
-      const court = r.x0 >= -45 && r.x1 <= -15 && r.z0 >= 1 && r.z1 <= 20.2;
-      if (!court) b.box(w, 0.75, d, x, 0.37, z, 0x46484c);
-      for (let i = 0; i <= long; i += 2) b.box(0.07, court ? 2.3 : 1.5, 0.07, flat ? r.x0 + i : x, court ? 1.15 : 0.75, flat ? z : r.z0 + i, 0x6b747d);
-      for (const y of court ? [0.3, 1.2, 2.25] : [1.45]) b.box(flat ? w : 0.05, 0.05, flat ? 0.05 : d, x, y, z, 0x59626b);
+      const lido = r.x0 >= -45 && r.x1 <= -15 && r.z0 >= 1 && r.z1 <= 20.2;
+      // Round the lido, a low white wall with a blue tile band
+      if (lido) { b.box(w, 0.95, d, x, 0.475, z, 0xa9b0ac).box(w + 0.08, 0.16, d + 0.08, x, 0.72, z, 0x2f7488).box(w + 0.14, 0.1, d + 0.14, x, 1, z, 0xc4cbc6); continue; }
+      b.box(w, 0.75, d, x, 0.37, z, 0x46484c);
+      for (let i = 0; i <= long; i += 2) b.box(0.07, 1.5, 0.07, flat ? r.x0 + i : x, 0.75, flat ? z : r.z0 + i, 0x6b747d);
+      b.box(flat ? w : 0.05, 0.05, flat ? 0.05 : d, x, 1.45, z, 0x59626b);
     }
-    for (const s of [-1, 1]) b.box(0.16, 3.2, 0.16, -30 + s * 14.1, 1.6, 10.5, 0x5f666e).box(0.1, 1, 1.7, -30 + s * 13.6, 3.2, 10.5, 0xc9cdd0).box(0.6, 0.06, 0.6, -30 + s * 13.1, 2.9, 10.5, 0xc2502e);
+    // Starting blocks at the shallow end, a springboard over the deep end, and two lifebelts
+    for (let n = 0; n < 5; n++) b.box(0.55, 0.28, 0.6, -19.3, 0.14, 5.7 + n * 2.4, 0xc4cbc6).box(0.5, 0.04, 0.5, -19.3, 0.3, 5.7 + n * 2.4, 0xb5482e);
+    for (const s of [-0.34, 0.34]) b.box(0.08, 1.5, 0.08, -42.9, 0.75, 10.5 + s, 0x8b9197);
+    b.box(3, 0.08, 0.5, -41.6, 1.05, 10.5, 0xd0d5d0);
+    for (const x of [-39, -21]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; b.box(0.3, 0.14, 0.12, x + Math.cos(a) * 0.32, 0.62 + Math.sin(a) * 0.32, 1.28, k % 2 ? 0xd8dcd6 : 0xc2502e, { rz: a + Math.PI / 2 }); }
     for (const r of stalls) {
       const w = r.x1 - r.x0, d = r.z1 - r.z0, x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2;
       b.box(w, 0.85, d, x, 0.42, z, 0x5a4230).box(w + 0.1, 0.08, d + 0.1, x, 0.88, z, 0x7a5a3c);
@@ -239,7 +261,7 @@ export class CityView {
     for (const m of this.daily.children) m.geometry.dispose();
     this.daily.clear();
     if (!city.wrecks) return; // the roof has none
-    for (const c of city.wrecks) this.addCar(c, this.daily);
+    for (const c of city.wrecks) if (c.van) this.addVan(c, this.daily); else this.addCar(c, this.daily);
     const b = new Builder();
     for (const r of city.barricades) {
       const flat = r.x1 - r.x0 > 1;

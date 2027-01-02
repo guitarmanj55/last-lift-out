@@ -25,7 +25,7 @@ Even a bad day should leave you with something new to try tomorrow. Day 1 should
 
 ## The rules
 1. **55 cards:** the 51 there were, plus the Micro SMG, Shotgun, Revolver and Hunting Rifle.
-2. **The first deck is 10 cards (call):** gold Thick Skin, Iron Lungs, Good Boots and Steady Hands; white Hot Loads, Hair Trigger, Padding, Quick Step, Slow Drip and Night School.
+2. **The first deck is 10 cards (call):** gold Thick Skin, Deep Breaths, Good Boots and Steady Hands; white Hot Loads, Hair Trigger, Padding, Quick Step, Slow Drip and Night School.
 3. **A NEW card is in the 2nd level-up choice of a day, and every 3rd after that (call).** A redraw swaps it for another new card. Left behind, it can come back.
 4. Taking it saves it at once, so dying a second later loses nothing. It also works straight away, like any card.
 5. No gun and no burst gun is ever new on day 1. From day 2, the new card is a gun until you have found your first one **(call)**.

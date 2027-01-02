@@ -19,6 +19,7 @@ export class EscapeView {
   constructor(scene, city) {
     this.scene = scene; this.time = 0;
     this.marks = city.hides.map(h => { const g = glow(0x7fd0ee, 3, 0.5, h.x, 1.1, h.z), p = pool(0x7fd0ee, 5, 5, 0.3, h.x, h.z); scene.add(g, p); return [g, p]; });
+    this.beacon = glow(0xffa21f, 4.5, 0, 0, 2.3, 0); this.beaconPool = pool(0xffa21f, 11, 11, 0, 0, 0); scene.add(this.beacon, this.beaconPool);
     this.geo = Object.fromEntries(Object.entries(PICKUPS).map(([k, v]) => { const b = new Builder(); v.build(b); return [k, b.build()]; }));
     this.mat = flatMat(); this.mat.emissive = new THREE.Color(0x333333);
     this.drops = new Map();
@@ -63,6 +64,10 @@ export class EscapeView {
     if (!q) return;
     const beat = 0.5 + 0.5 * Math.sin(this.time * 3);
     q.hides.forEach((h, i) => { const [g, p] = this.marks[i]; g.visible = p.visible = !h.done; g.material.opacity = 0.22 + 0.3 * beat; });
+    // Two quick flashes, then dark
+    const v = q.van, ph = this.time * 1.3 % 1, lit = ph < 0.14 || (ph > 0.24 && ph < 0.38) ? 1 : 0.18;
+    this.beacon.visible = this.beaconPool.visible = Boolean(v?.open && !v.done);
+    if (this.beacon.visible) { this.beacon.position.set(v.x, 2.3, v.z); this.beaconPool.position.set(v.x, 0.02, v.z); this.beacon.material.opacity = 0.95 * lit; this.beaconPool.material.opacity = 0.6 * lit; }
     for (const [d, m] of this.drops) if (!q.drops.includes(d)) { this.scene.remove(m); m.userData.light.material.dispose(); this.drops.delete(d); }
     for (const d of q.drops) {
       let m = this.drops.get(d);

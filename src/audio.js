@@ -174,7 +174,7 @@ export class Sound {
       else if (e.type === 'part') { this.say('reload', 0.5, { rate: 0.75 }); this.notes([262, 330, 392], 0.09, 0.16); }
       else if (e.type === 'medkit' || e.type === 'heal') { this.say('swap', 0.3, { rate: 0.8 }); this.notes([440, 554], 0.07, 0.1); }
       else if (e.type === 'stand') this.notes([147, 294, 440], 0.08, 0.2);
-      else if (e.type === 'giant') { this.say('groan', 0.9, { rate: 0.45 }); this.say('thunder', 0.4); }
+      else if (e.type === 'van') this.say('alarm', 0.2);
       else if (e.type === 'alarm') this.say('alarm', 0.32, { at: e });
       else if (e.type === 'roof') this.say('lift', 0.6);
       else if (e.type === 'bombed') { this.boom(); this.say('thunder', 1, { rate: 0.6 }); }

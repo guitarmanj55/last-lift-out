@@ -84,10 +84,17 @@ export function layOut(city, rng) {
   for (let n = 0; n < 50; n++) {
     const laid = scatter(city, rng), field = pathField(makeGrid(laid), city.start.x, city.start.z);
     const canReach = at => [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(([x, z]) => walkable(laid, at.x + x, at.z + z, 0.4) && field.at(at.x + x, at.z + z) < FAR);
-    if (walkable(laid, city.start.x, city.start.z, 1.5) && [...city.hides, city.tower].every(canReach)) return laid;
+    if (walkable(laid, city.start.x, city.start.z, 1.5) && [...city.hides, city.tower].every(canReach)) { chooseVan(laid, field, rng); return laid; }
   }
   // Never expected: clear streets beat a day that can't be won
   return { ...scatter(city, rng), wrecks: [], barricades: [], rects: city.rects, circles: city.circles };
+}
+
+/** One of the day's wrecks is a lift engineer's van: a walk from the start, with room to stand at its side. */
+function chooseVan(city, field, rng) {
+  const beside = c => [1.7, -1.7].some(k => { const x = c.x + Math.sin(c.turn) * k, z = c.z + Math.cos(c.turn) * k; return walkable(city, x, z, 0.4) && field.at(x, z) < FAR; });
+  const able = city.wrecks.filter(c => Math.hypot(c.x - city.start.x, c.z - city.start.z) > 40 && beside(c));
+  if (able.length) Object.assign(rng.pick(able), { van: true, police: false, alarm: false });
 }
 
 function scatter(city, rng) {

@@ -3,7 +3,7 @@ import { cardById } from '../data/cards.js';
 import { ALL_GUNS } from '../data/guns.js';
 import { refreshStats } from './cards.js';
 import { createDay, findWays } from './day.js';
-import { ALIVE, placeCarrier, placeOldBody, spawnZombie } from './horde.js';
+import { ALIVE, placeOldBody, spawnZombie } from './horde.js';
 import { toRoof } from './quest.js';
 import { makeRng } from './rng.js';
 
@@ -25,7 +25,7 @@ const sound = s => Boolean(s && s.hero && NUMBERS.every(k => Number.isFinite(s[k
   && ['gained', 'fresh', 'choices', 'barrels'].every(k => Array.isArray(s[k])) && s.today && s.bursts && ALL_GUNS.includes(s.gun?.id) && Number.isFinite(s.gun.ammo) && Number.isFinite(s.gun.reloading)
   && (s.phase === 'play' || (s.phase === 'escaped' && s.escaped === true) || (s.phase === 'choice' && Array.isArray(s.offer) && s.offer.length && s.offer.every(cardById))));
 
-const searchable = (q, city) => Boolean(q) && ['clock', 'roofClock', 'search', 'searching', 'medkits', 'giant'].every(k => Number.isFinite(q[k])) && ['hides', 'drops', 'alarms'].every(k => Array.isArray(q[k])) && q.hides.length === city.hides.length;
+const searchable = (q, city) => Boolean(q) && ['clock', 'roofClock', 'search', 'searching', 'medkits'].every(k => Number.isFinite(q[k])) && ['hides', 'drops', 'alarms'].every(k => Array.isArray(q[k])) && q.hides.length === city.hides.length && (!q.van || ['x', 'z', 'work', 'next'].every(k => Number.isFinite(q.van[k])));
 
 /** `given` is what createDay needs besides the snapshot: city, gold, deck, yesterday. Returns null if the snapshot can't be used. */
 export function restoreDay(snap, given) {
@@ -39,15 +39,16 @@ function rebuild(snap, given) {
   // A day from before there was anything to search can't be finished
   if (!sound(s) || (given.city.hides && !searchable(s.quest, given.city))) return null;
   const day = createDay({ ...given, seed: s.seed, dayNo: s.dayNo, body: null }), { hero } = day;
+  // From when a giant carried the spare part: the van takes its place, unless that part is already won
+  if (s.quest && s.quest.van === undefined) { const { giant, giantCame, ...rest } = s.quest, { van } = day.quest; s.quest = { ...rest, van: van && { ...van, open: Boolean(giantCame), done: Boolean(giantCame) && !(giant >= 0) } }; }
   Object.assign(day, copyOf(s, COPY)); Object.assign(hero, s.hero, { px: s.hero.x, pz: s.hero.z, pAim: s.hero.aim });
   s.barrels.forEach((b, i) => { if (day.barrels[i]) Object.assign(day.barrels[i], b); });
-  const giant = day.quest?.giant ?? -1, { drops, alarms } = day.quest ?? {};
+  const { drops, alarms } = day.quest ?? {};
   if (s.roof) { toRoof(day); Object.assign(day.quest, { drops, alarms }); }
   refreshStats(day); findWays(day);
   // The new horde has its own dice, so the cards still to come are the same as before
   day.rng = makeRng(s.rng ^ 0x5bd1e995);
   if (s.oldBody) placeOldBody(day, s.oldBody, AWAY);
-  if (giant >= 0) day.quest.giant = placeCarrier(day);
   const size = day.city.horde(day.t, day);
   for (let n = 0; n < size * 3 && day.alive < size; n++) spawnZombie(day, false);
   day.rng = makeRng(0); day.rng.state = s.rng >>> 0;

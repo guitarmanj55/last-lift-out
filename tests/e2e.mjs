@@ -234,6 +234,12 @@ async function getOut(page, { check }) {
   await page.evaluate(() => { window.debug.day.hero.hp = 20; window.debug.day.target = 0; window.debug.day.horde.state.fill(0); window.debug.day.alive = 0; });
   await page.tap('#healBtn'); await page.waitForTimeout(250);
   check('a medkit heals fully and is used up', await page.evaluate(() => window.debug.day.hero.hp === window.debug.day.hero.maxHp && window.debug.day.quest.medkits === 0) && !(await page.locator('#healBtn').isVisible()));
+  // The engineer's van: opens, then gives its part to whoever stands beside it
+  await page.evaluate(() => { const { day, view } = window.debug, v = day.quest.van, w = day.city.wrecks.find((c) => c.van); v.open = true; v.work = 7.5; const x = v.x + Math.sin(w.turn) * 1.7, z = v.z + Math.cos(w.turn) * 1.7; Object.assign(day.hero, { x, px: x, z, pz: z, vx: 0, vz: 0, hp: 1e6 }); view.at.x = x; view.at.z = z; });
+  await page.waitForTimeout(700);
+  check('the van says you are breaking in', (await page.textContent('#searching span')) === 'Breaking in' && await page.locator('#searching').isVisible());
+  await shot(page, 'van');
+  await page.waitForFunction(() => window.debug.day.parts === 2, null, { timeout: 8000 });
   await page.evaluate(() => { const { day } = window.debug; day.parts = 4; day.quest.drops.push({ kind: 'heart', x: 62, z: -14, t: 0 }, { kind: 'part', x: 68, z: -14, t: 0 }); day.quest.medkits = 2; });
   await go('tower'); await page.waitForTimeout(500);
   await shot(page, 'tower');

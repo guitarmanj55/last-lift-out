@@ -14,6 +14,7 @@ import { isNew, pickCard, refreshStats } from '../src/rules/cards.js';
 import { clearWay, nextStep, pathField } from '../src/rules/city.js';
 import { createDay, STEP, stepDay } from '../src/rules/day.js';
 import { ALIVE } from '../src/rules/horde.js';
+import { working } from '../src/rules/quest.js';
 import { makeRng } from '../src/rules/rng.js';
 import { dayResult } from '../src/rules/score.js';
 import { openSave } from '../src/save.js';
@@ -43,12 +44,12 @@ function nearest(hero, list) {
 function findGoal(day, wait) {
   const { hero, quest: q } = day;
   if (day.parts >= 4) return day.t < wait ? PATROL[Math.floor(day.t / 12) % 4] : day.city.tower;
-  return nearest(hero, [...q.drops.filter(o => o.kind === 'part'), ...q.hides.filter(o => !o.done)]) ?? day.city.tower;
+  return nearest(hero, [...q.drops.filter(o => o.kind === 'part'), ...q.hides.filter(o => !o.done), ...(q.van?.open && !q.van.done ? [q.van] : [])]) ?? day.city.tower;
 }
 
 /** Looks around and sets the sticks: shoot the nearest zombie in sight, and back off when they get close. */
 function think(day, mind, input, wait) {
-  const { hero, horde: h, quest: q } = day;
+  const { hero, horde: h } = day;
   if (!day.roof && mind.looks++ % 10 === 0) {
     const goal = findGoal(day, wait);
     if (goal !== mind.goal) { mind.goal = goal; mind.way = pathField(day.grid, goal.x, goal.z, mind.way); }
@@ -61,7 +62,7 @@ function think(day, mind, input, wait) {
     if (away < best && clearWay(day.grid, hero.x, hero.z, h.x[i], h.z[i])) { best = away; aim = Math.atan2(dx, dz); }
   }
   if (!close && day.roof) { mx = day.city.start.x + Math.sin(day.t / 2) * 6 - hero.x; mz = Math.cos(day.t / 2) * 5 - hero.z; }
-  else if (!close && q.searching < 0) {
+  else if (!close && !working(day)) {
     const { goal, next } = mind;
     if (Math.hypot(goal.x - hero.x, goal.z - hero.z) < 3) { mx = goal.x - hero.x; mz = goal.z - hero.z; }
     else if (nextStep(mind.way, hero.x, hero.z, next)) { mx = next.x - hero.x; mz = next.z - hero.z; }
@@ -84,7 +85,7 @@ export function playDay({ seed, dayNo = 5, gold = {}, deck, gun = 'pistol', yest
     for (const k of ['x', 'z', 'hp', 'stamina']) if (!Number.isFinite(hero[k])) broken.add(k);
     if (broken.size) break;
     if (day.roof && roofAt === null) { roofAt = day.t; onRoof = { ...day.today }; }
-    if (Math.hypot(hero.x - at.x, hero.z - at.z) > 1.5 || day.quest.searching >= 0 || input.fire) Object.assign(at, { x: hero.x, z: hero.z, t: day.t });
+    if (Math.hypot(hero.x - at.x, hero.z - at.z) > 1.5 || working(day) || input.fire) Object.assign(at, { x: hero.x, z: hero.z, t: day.t });
     still = Math.max(still, day.t - at.t);
   }
   const result = dayResult(day);

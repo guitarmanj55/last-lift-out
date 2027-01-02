@@ -5,6 +5,7 @@ import { ROOF } from '../src/data/roof.js';
 import { DOWNTOWN } from '../src/data/downtown.js';
 import { pickCard, skipCard } from '../src/rules/cards.js';
 import { hurtHero, hurtZombie } from '../src/rules/combat.js';
+import { makeGrid, pathField, walkable } from '../src/rules/city.js';
 import { createDay, stepDay, STEP, takeEvents } from '../src/rules/day.js';
 import { ALIVE, putZombie } from '../src/rules/horde.js';
 import { goUp, makeNoise, marker, useMedkit } from '../src/rules/quest.js';
@@ -43,17 +44,42 @@ test('an empty hiding place still gives something to heal with', () => {
   assert.equal(d.parts, 0); assert.ok(d.hero.hp > 10 || d.quest.medkits === 1);
 });
 
-test('the giant arrives at 5:00 and drops a part', () => {
-  const d = newDay();
-  run(d, 1); assert.equal(d.quest.giant, -1);
-  d.quest.clock = 300.01; run(d, 0.1);
-  d.xp = -1e9;
-  const i = d.quest.giant; assert.ok(i >= 0 && d.horde.state[i] === ALIVE);
-  hurtZombie(d, i, slay); run(d, 0.05);
-  const drop = d.quest.drops.find(o => o.kind === 'part'); assert.ok(drop);
-  moveTo(d, drop); run(d, 0.05);
-  assert.equal(d.parts, 1);
-  d.quest.clock = 200; run(d, 0.1); assert.equal(d.quest.giant, -1, 'comes once');
+const beVan = d => { const v = d.quest.van, w = d.city.wrecks.find(c => c.van), side = [1, -1].map(k => ({ x: v.x + Math.sin(w.turn) * 1.7 * k, z: v.z + Math.cos(w.turn) * 1.7 * k })); return side.find(p => walkable(d.city, p.x, p.z, 0.4)) ?? side[0]; };
+
+test('the engineer’s van opens at 5:00 left and gives a part for 10 s beside it, with its alarm going', () => {
+  const d = newDay(), v = d.quest.van; d.xp = -1e9;
+  moveTo(d, beVan(d)); run(d, 11); assert.deepEqual([d.parts, v.open], [0, false], 'nothing before then');
+  d.quest.clock = 300.01; takeEvents(d); run(d, 0.1);
+  assert.ok(v.open && types(d).includes('van'));
+  const z = putZombie(d, 'walker', v.x + 25, v.z); d.horde.speed[z] = 0; d.horde.hunt[z] = 0;
+  run(d, 6); assert.equal(d.parts, 0); assert.ok(types(d).includes('alarm')); assert.ok(d.horde.hunt[z] > 0, 'they hear it');
+  // Driven off: the work done so far is kept, and the alarm stops
+  moveTo(d, { x: v.x, z: v.z + 12 }); run(d, 1); takeEvents(d); run(d, 2); assert.ok(!types(d).includes('alarm'));
+  moveTo(d, beVan(d)); run(d, 3.7); assert.equal(d.parts, 0); run(d, 0.6);
+  assert.deepEqual([d.parts, v.done], [1, true]); takeEvents(d);
+  run(d, 12); assert.equal(d.parts, 1, 'only once'); assert.ok(!types(d).includes('alarm'));
+});
+
+test('no zombie carries a part', () => {
+  const d = newDay(); d.xp = -1e9; d.quest.clock = 299; run(d, 0.1);
+  for (let i = 0; i < d.horde.cap; i++) if (d.horde.state[i] === ALIVE) hurtZombie(d, i, slay);
+  for (let n = 0; n < 200; n++) hurtZombie(d, putZombie(d, 'giant', d.hero.x + 9, d.hero.z), slay);
+  assert.ok(d.quest.drops.every(o => o.kind === 'heart'));
+});
+
+test('every day has one van, away from the start, that you can stand beside', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { city } = createDay({ seed, city: DOWNTOWN }), vans = city.wrecks.filter(c => c.van), field = pathField(makeGrid(city), city.start.x, city.start.z);
+    assert.equal(vans.length, 1, `seed ${seed}`); const [v] = vans;
+    assert.ok(Math.hypot(v.x - city.start.x, v.z - city.start.z) > 40 && !v.alarm && !v.police);
+    assert.ok([1, -1].some(k => { const x = v.x + Math.sin(v.turn) * 1.7 * k, z = v.z + Math.cos(v.turn) * 1.7 * k; return walkable(city, x, z, 0.4) && field.at(x, z) < 1000; }), `seed ${seed}`);
+  }
+});
+
+test('the marker points at the open van when it is nearer than anything unsearched', () => {
+  const d = newDay(), v = d.quest.van; moveTo(d, { x: v.x, z: v.z + 4 }); run(d, STEP); assert.equal(marker(d).kind, 'search');
+  v.open = true; run(d, STEP); assert.deepEqual(marker(d), { kind: 'van', x: v.x, z: v.z });
+  v.done = true; run(d, STEP); assert.equal(marker(d).kind, 'search');
 });
 
 test('the roof is a last stand: less XP and more runners', () => {
@@ -183,7 +209,7 @@ test('the marker points at the nearest unsearched place itself, sticks to it, th
 
 test('the gold and normal cards about searching and surviving do what they say', () => {
   let d = newDay({ gold: { magnetHands: 3 } }); moveTo(d, beside(d.quest.hides[partHide(d)])); run(d, 2 / 1.24 + 0.05); assert.equal(d.parts, 1, 'Magnet Hands');
-  assert.equal(newDay({ gold: { fieldMedic: 2 } }).quest.medkits, 2, 'Field Medic');
+  assert.equal(newDay({ gold: { fieldMedic: 2 } }).quest.medkits, 2, 'First Aider');
   d = newDay({ gold: { headStart: 2 } }); run(d, 0.05);
   for (let n = 0; n < 2; n++) { assert.equal(d.phase, 'choice', 'Head Start'); assert.ok(d.offer.every(id => cardById(id).type === 'normal')); skipCard(d); }
   assert.equal(d.phase, 'play');
@@ -196,7 +222,10 @@ test('a day carries on with its parts, clock and roof', () => {
   const d = newDay(); d.quest.clock = 250; run(d, 0.1); moveTo(d, beside(d.quest.hides[partHide(d)])); run(d, 2.2);
   let r = back(d);
   assert.deepEqual([r.parts, r.quest.clock, r.quest.hides, r.city.wrecks], [1, d.quest.clock, d.quest.hides, d.city.wrecks]);
-  assert.ok(r.quest.giant >= 0 && r.horde.state[r.quest.giant] === ALIVE, 'the giant is still out there');
+  assert.ok(r.quest.van.open && !r.quest.van.done, 'the van is still open');
+  // Saved by the version where a giant carried the part: the van takes its place, unless the part is already won
+  const old = (giant, giantCame) => { const snap = JSON.parse(JSON.stringify(snapshotDay(d))); delete snap.quest.van; Object.assign(snap.quest, { giant, giantCame }); return restoreDay(snap, given); };
+  assert.deepEqual([old(4, true), old(-1, true)].map(o => [o.quest.van.open, o.quest.van.done]), [[true, false], [true, true]]);
   goUp(d); run(d, 10); r = back(d);
   assert.ok(r.roof && Math.abs(r.quest.roofClock - d.quest.roofClock) < 1e-9 && r.hero.x === d.hero.x);
   d.quest.roofClock = 0.01; run(d, 0.05); r = back(d);

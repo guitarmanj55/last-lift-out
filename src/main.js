@@ -102,7 +102,7 @@ function react(events) {
     if (e.type === 'oldBody') showNote(e.id ? `Your old body gave back ${cardById(e.id).name}` : 'Your old body healed you');
     if (e.type === 'part') showNote(e.parts < 4 ? `Lift part ${e.parts} of 4` : e.parts === 4 ? 'All 4 parts. Take the tower lift when you feel strong enough' : 'A spare part');
     if (e.type === 'found') showNote(!e.kind ? 'Nothing here' : e.kind === 'medkit' ? 'No part here, but a medkit' : 'No part here, but something to heal you');
-    if (e.type === 'giant') showNote('A giant is coming, and it has a lift part');
+    if (e.type === 'van') showNote('The lift engineer’s van has a spare part, and a loud alarm');
     if (e.type === 'stand') showNote('Last Stand');
     if (e.type === 'refused') showNote(e.why === 'health' ? 'Already at full health' : 'You can only carry 3 medkits');
     if (e.type === 'roof') { $('fade').classList.remove('on'); void $('fade').offsetWidth; $('fade').classList.add('on'); showNote('Hold out until the chopper arrives'); game.keepDay(); }

@@ -2,11 +2,11 @@
 import { ROOF } from '../data/roof.js';
 import { nextChoice } from './cards.js';
 import { makeGrid } from './city.js';
-import { ALIVE, makeHorde, placeCarrier } from './horde.js';
+import { ALIVE, makeHorde } from './horde.js';
 import { makeRng } from './rng.js';
 
-export const PARTS = 4, SEARCH_TIME = 2, CLOCK = 600, ROOF_TIME = 120, MAX_MEDKITS = 3;
-const PLACES = 4, NEAR = 2.1, GIANT_AT = 300, HEART = 25, HEART_CHANCE = 0.04, HEART_LASTS = 30, PICK_UP = 1.3, LIFT_NEAR = 2.2, STICK = 10;
+export const PARTS = 4, SEARCH_TIME = 2, VAN_TIME = 10, CLOCK = 600, ROOF_TIME = 120, MAX_MEDKITS = 3;
+const PLACES = 4, NEAR = 2.1, VAN_AT = 300, VAN_NEAR = 3.1, HEART = 25, HEART_CHANCE = 0.04, HEART_LASTS = 30, PICK_UP = 1.3, LIFT_NEAR = 2.2, STICK = 10;
 const ALARM_TIME = 8, ALARM_REACH = 40, SEARCH_REACH = 10, REMEMBER = 12;
 
 /** The day's search. Null in a city with nowhere to search. */
@@ -16,7 +16,9 @@ export function makeQuest(city, seed, medkits) {
   for (let i = order.length - 1; i > 0; i--) { const j = rng.int(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
   // Every other place still has something: half hearts, half medkits
   const hides = city.hides.map(({ x, z }, i) => { const n = order.indexOf(i); return { x, z, part: n < PLACES, gift: n < PLACES ? null : n % 2 ? 'heart' : 'medkit', done: false }; });
-  return { clock: CLOCK, roofClock: ROOF_TIME, hides, searching: -1, search: 0, giant: -1, giantCame: false, medkits: Math.min(MAX_MEDKITS, medkits), drops: [], alarms: [] };
+  // A lift engineer's van: a spare part for anyone who can stand its alarm. near: you are at it now
+  const at = city.wrecks?.find(c => c.van), van = at ? { x: at.x, z: at.z, open: false, near: false, done: false, work: 0, next: 0 } : null;
+  return { clock: CLOCK, roofClock: ROOF_TIME, hides, searching: -1, search: 0, van, medkits: Math.min(MAX_MEDKITS, medkits), drops: [], alarms: [] };
 }
 
 /** Everything alive within the radius comes looking. */
@@ -59,13 +61,11 @@ export function useMedkit(day) {
   return true;
 }
 
-/** Called for each kill: hearts, and the giant's part. */
+/** Called for each kill: sometimes a heart. */
 export function dropFrom(day, i) {
   const { quest: q, horde: h, stats } = day;
   if (!q) return;
-  const at = { x: h.x[i], z: h.z[i], t: 0 };
-  if (i === q.giant) { q.giant = -1; q.drops.push({ kind: 'part', ...at }); }
-  else if (!stats.noHearts && day.rng.next() < HEART_CHANCE * stats.pickups) q.drops.push({ kind: 'heart', ...at });
+  if (!stats.noHearts && day.rng.next() < HEART_CHANCE * stats.pickups) q.drops.push({ kind: 'heart', x: h.x[i], z: h.z[i], t: 0 });
 }
 
 /** The place to search next. Sticks to one until another is clearly nearer, so the pointer never flits between two. */
@@ -77,6 +77,19 @@ function pickGoal({ quest: q, hero }) {
   return now && !now.done && away(now) < away(q.hides[best]) + STICK ? q.goal : best;
 }
 
+/** True if the open van is the better goal. Sticks, like pickGoal. */
+function vanFirst({ quest: q, hero }) {
+  if (!q.van?.open || q.van.done) return false;
+  const away = o => Math.hypot(o.x - hero.x, o.z - hero.z), h = q.hides[q.goal];
+  return !h || h.done || away(q.van) < away(h) + (q.toVan ? STICK : 0);
+}
+
+/** How far through a search or the van's lock you are: { kind, share }, or null. */
+export function working({ quest: q }) {
+  if (q.searching >= 0) return { kind: 'search', share: q.search / SEARCH_TIME };
+  return q.van?.near ? { kind: 'van', share: q.van.work / VAN_TIME } : null;
+}
+
 /** Where to go next: { kind, x, z }, the exact spot. */
 export function marker(day) {
   const { quest: q, hero } = day;
@@ -85,6 +98,7 @@ export function marker(day) {
   if (day.parts >= PARTS) return { kind: 'lift', ...day.city.tower };
   const part = near(q.drops.filter(d => d.kind === 'part'));
   if (part) return { kind: 'part', x: part.x, z: part.z };
+  if (q.toVan) return { kind: 'van', x: q.van.x, z: q.van.z };
   const h = q.hides[pickGoal(day)];
   return h ? { kind: 'search', x: h.x, z: h.z } : null;
 }
@@ -93,7 +107,7 @@ export function marker(day) {
 export function toRoof(day) {
   day.city = ROOF; day.grid = makeGrid(ROOF); day.field = null; day.horde = makeHorde(ROOF);
   Object.assign(day, { alive: 0, barrels: [], oil: [], blasts: [], oldBody: -1, roof: true });
-  Object.assign(day.quest, { drops: [], alarms: [], giant: -1, searching: -1, search: 0 });
+  Object.assign(day.quest, { drops: [], alarms: [], van: null, toVan: false, searching: -1, search: 0 });
 }
 
 export function goUp(day) {
@@ -119,8 +133,7 @@ export function stepQuest(day, dt) {
   if (!day.roof) {
     q.clock -= dt;
     if (q.clock <= 0) { q.clock = 0; hero.hp = 0; day.phase = 'dead'; day.choices = []; day.offer = null; day.events.push({ type: 'bombed' }, { type: 'dead' }); return; }
-    if (!q.giantCame && q.clock <= GIANT_AT) { q.giant = placeCarrier(day); q.giantCame = q.giant >= 0; if (q.giantCame) day.events.push({ type: 'giant' }); }
-    stepSearch(day, dt); q.goal = pickGoal(day);
+    stepSearch(day, dt); stepVan(day, dt); q.goal = pickGoal(day); q.toVan = vanFirst(day);
     if (day.parts >= PARTS && Math.hypot(hero.x - day.city.tower.x, hero.z - day.city.tower.z) < LIFT_NEAR) { goUp(day); return; }
   }
   for (const a of q.alarms) { a.t -= dt; a.next -= dt; if (a.next <= 0) { a.next = 0.5; makeNoise(day, a.x, a.z, ALARM_REACH); day.events.push({ type: 'alarm', x: a.x, z: a.z }); } }
@@ -134,6 +147,18 @@ export function stepQuest(day, dt) {
     d.told = near;
     return d.kind !== 'heart' || d.t < HEART_LASTS;
   });
+}
+
+/** Breaking in calls everyone. Leave and the alarm stops, but the work done so far is kept. */
+function stepVan(day, dt) {
+  const { quest: q, hero } = day, v = q.van;
+  if (!v || v.done) return;
+  if (!v.open) { if (q.clock > VAN_AT) return; v.open = true; day.events.push({ type: 'van' }); }
+  v.near = Math.hypot(v.x - hero.x, v.z - hero.z) < VAN_NEAR;
+  if (!v.near) return;
+  v.work += dt * day.stats.search; v.next -= dt;
+  if (v.next <= 0) { v.next = 0.5; makeNoise(day, v.x, v.z, ALARM_REACH); day.events.push({ type: 'alarm', x: v.x, z: v.z }); }
+  if (v.work >= VAN_TIME) { v.done = true; v.near = false; takePart(day); }
 }
 
 function stepSearch(day, dt) {
