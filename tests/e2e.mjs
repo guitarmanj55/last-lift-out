@@ -374,6 +374,26 @@ async function settings(page, { check }) {
   await page.tap('#settingsBack');
   check('Back returns to the paused game', (await now()).mode === 'paused' && await page.locator('#paused').isVisible());
 
+  // Pause fades the sound out before stopping it: cut mid-wave, it clicks. A steady tone stands in for rain, music and guns
+  await page.tap('#carryOn'); await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    const { sound } = window.debug, { ac } = sound, tone = ac.createOscillator(), vol = ac.createGain(), ear = window.ear = ac.createAnalyser();
+    vol.gain.value = 0.3; tone.connect(vol).connect(sound.out); tone.start(); (sound.master ?? sound.out).connect(ear);
+  });
+  const loudest = () => page.evaluate(() => { const d = new Float32Array(2048); window.ear.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); });
+  await page.waitForTimeout(300);
+  const playing = await loudest();
+  await page.tap('#pauseBtn');
+  await page.waitForFunction(() => window.debug.sound.ac.state === 'suspended', null, { timeout: 5000 });
+  const cut = await loudest();
+  check('Pause fades out before the sound stops', playing > 0.1 && cut < 0.01, `playing ${playing}, when stopped ${cut}`);
+  await page.tap('#carryOn'); await page.waitForTimeout(600);
+  check('and Carry on brings it back', (await loudest()) > 0.1, String(await loudest()));
+  // Straight back in, before the fade is over: the late stop must not silence the game
+  await page.evaluate(() => { const g = window.debug; g.pause(); g.setMode('play'); }); await page.waitForTimeout(700);
+  check('a very quick pause leaves the sound on', (await now()).ac === 'running' && (await loudest()) > 0.1);
+  await page.tap('#pauseBtn');
+
   // Backup out, erase, backup in
   await page.tap('#paused .settingsBtn');
   const code = await page.evaluate(() => window.debug.save.exportCode());

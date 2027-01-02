@@ -6,6 +6,7 @@ import { rain, SOUNDS } from './synth.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const RAIN = 0.055, CALM = 0.2, TENSE = 0.24;
+const FADE = 0.04; // seconds; silent after about six of these
 const VOICES = 16, HEARD = 24, STRIDE = 2.1;
 // How many versions of each to make, so repeats don't sound like repeats
 // Each gun's shot: lowest and highest pitch, length, loudness, thump
@@ -18,8 +19,22 @@ const TAKES = { groan: 7, step: 4, splat: 3, thump: 2, casing: 2 };
 export class Sound {
   constructor() { this.on = true; this.musicOn = true; this.made = {}; this.voices = 0; this.wait = { groan: 1, thunder: 12, heart: 0, blade: 0, pulse: 0 }; this.walked = 0; this.ear = { x: 0, z: 0 }; }
 
-  /** The Sound setting. Off means silent at once, and nothing is worked out for it. */
-  setOn(on) { this.on = on; if (on) this.ac?.resume(); else this.ac?.suspend(); }
+  /** The Sound setting. Off means silent, and nothing is worked out for it. */
+  setOn(on) { this.on = on; if (on) this.wake(); else this.sleep(); }
+
+  // Stopping or starting sound mid-wave clicks, so it always fades out before it stops and in after it starts
+  fade(to) { const { gain } = this.master; gain.cancelScheduledValues(0); gain.setTargetAtTime(to, this.ac.currentTime, FADE); }
+  sleep() {
+    if (!this.ac || this.stopping) return;
+    this.fade(0);
+    this.stopping = setTimeout(() => this.ac.suspend(), FADE * 7000);
+  }
+  wake() {
+    if (!this.ac) return;
+    this.ac.resume();
+    if (!this.stopping) return;
+    clearTimeout(this.stopping); this.stopping = 0; this.fade(1);
+  }
 
   /** The Music setting. It is only made once it is wanted. */
   setMusic(on) { this.musicOn = on; if (this.score) { const { gain } = this.score.out; gain.cancelScheduledValues(0); gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, 0.2); } else if (on && this.ready) this.startMusic(); }
@@ -40,11 +55,12 @@ export class Sound {
 
   start() {
     if (!this.on) return;
-    if (this.ac) { this.ac.resume(); return; }
+    if (this.ac) { this.wake(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ac = this.ac = new AC();
-    this.out = ac.createDynamicsCompressor(); this.out.connect(ac.destination);
+    this.master = ac.createGain(); this.master.connect(ac.destination);
+    this.out = ac.createDynamicsCompressor(); this.out.connect(this.master);
     const buf = this.noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     ac.resume();
@@ -165,7 +181,7 @@ export class Sound {
       else if (e.type === 'escaped') this.notes([262, 330, 392, 523, 659, 784], 0.12, 0.2);
     }
   }
-  pause(on) { if (this.ac) { if (on || !this.on) this.ac.suspend(); else this.ac.resume(); } }
+  pause(on) { if (on || !this.on) this.sleep(); else this.wake(); }
   doors() { this.burst(700, 0.5, 0.8, 75); this.say('thunder', 0.25, { rate: 1.6 }); }
   boom() { this.burst(1100, 1.1, 1, 85); }
   bite() { this.burst(420, 0.2, 0.4, 90); }
